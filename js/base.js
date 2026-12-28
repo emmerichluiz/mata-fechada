@@ -3,6 +3,7 @@ import * as T from 'three';
 export const SOL = new T.Vector3(0.34, 0.60, -0.72).normalize();
 export const uTempo = { value: 0 };
 let semente = 4242;
+export const semeia = v => { const a = semente; if (v !== undefined) semente = v; return a; };
 export const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
 export const rr = (a, b) => a + (b - a) * rnd();
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -59,6 +60,17 @@ export function tex(n, cor = true, rep = true) { const ch = n + cor + rep; if (c
   const t = new T.Texture(); IBL.load(p + n + '.webp', im => { t.image = im; t.needsUpdate = true; ok(); }, undefined, ok); t.flipY = false; t.onUpdate = () => larga(t); if (cor) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = perfil.aniso; cacheTex.set(ch, t); return t; }
 export function larga(t) { const im = t.source.data; if (im && im.close) { const w = im.width, h = im.height; setTimeout(() => { im.close(); t.source.data = { width: w, height: h }; }, 0); } }
 export const amb = { env: null, lista: [] };
+// gente e zumbi: luz que vem de trás não vaza pelas dobras da malha
+T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'CORPOLUZ RE_Direct( directLight,');
+T.ShaderChunk.lights_physical_pars_fragment += `
+#ifdef CORPO
+#define CORPOLUZ directLight.color*=smoothstep(-.02,.22,dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),directLight.direction));
+#else
+#define CORPOLUZ
+#endif
+`;
+T.ShaderChunk.lights_phong_pars_fragment += '\n#define CORPOLUZ\n'; T.ShaderChunk.lights_lambert_pars_fragment += '\n#define CORPOLUZ\n'; T.ShaderChunk.lights_toon_pars_fragment += '\n#define CORPOLUZ\n';
+export const corpoLuz = m => { (m.defines ||= {}).CORPO = ''; m.needsUpdate = true; return m; };
 export function luzAmb(m, k = 1) { m.envMapIntensity = k; m.userData.k = k; amb.lista.push(m); if (amb.env) m.envMap = amb.env; return m; }
 
 // materiais: musgo cresce com o ruído do mundo, no topo das faces e perto do chão

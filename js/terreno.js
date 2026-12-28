@@ -16,7 +16,7 @@ export const planos = []; // {x,z,r} áreas niveladas
 export function altura(x, z) { if (mundo.altura) return mundo.altura(x, z); let h = (fbm(x * .055 + 20, z * .055) - .5) * 2.6 + (ruido(x * .4, z * .4) - .5) * .18; const c = ce(x, z); let k = suave(1.5, 9, c);
   for (const p of planos) k = Math.min(k, suave(p.r, p.r + 6, Math.hypot(x - p.x, z - p.z))); const li = limite(x, z); return h * k - .05 * (1 - k) + suave(0, 24, li) * 3.2 + (1 - suave(0, 1.7, c)) * -.05 + (ruido(x * 1.1, z * 1.1) - .5) * .05; }
 export function livre(x, z, m = 0) { if (mundo.livre) return mundo.livre(x, z, m); for (const p of planos) if (p.ex && p.ex(x, z, m)) return false; return true; }
-export const espelho = { tE: { value: null }, tN: { value: null }, tP: { value: null }, vp: { value: new T.Matrix4() }, tRf: { value: null }, vpR: { value: new T.Matrix4() }, hR: { value: 0 }, kR: { value: 0 }, tPg: { value: null }, cPg: { value: new T.Vector3(0, 0, 0) } };
+export const espelho = { uNv: { value: 0 }, tE: { value: null }, tN: { value: null }, tP: { value: null }, vp: { value: new T.Matrix4() }, tRf: { value: null }, vpR: { value: new T.Matrix4() }, hR: { value: 0 }, kR: { value: 0 }, tPg: { value: null }, cPg: { value: new T.Vector3(0, 0, 0) } };
 // barro com volume: um pedaço de malha bem fina acompanha a personagem; torrões, sulcos e pegadas são geometria de verdade
 export const remendo = { tAl: { value: null }, cPt: { value: new T.Vector4(0, 0, 0, 0) } };
 const LP2 = 7;
