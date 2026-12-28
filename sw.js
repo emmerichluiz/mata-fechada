@@ -1,10 +1,10 @@
 // Guarda os arquivos do jogo no aparelho. Cada arquivo tem uma impressão digital em lista.json:
 // se ela não mudou, o jogo usa a cópia guardada; se mudou, baixa só aquele arquivo.
-const COFRE = 'mata-fechada-v1', RAIZ = new URL('./', self.location).href, LISTA = RAIZ + 'lista.json';
+const COFRE = 'zecker-v1', RAIZ = new URL('./', self.location).href, LISTA = RAIZ + 'lista.json';
 const FORA = /^https:\/\/(cdn\.jsdelivr\.net\/npm\/three@|fonts\.googleapis\.com|fonts\.gstatic\.com)/;
 let lista = null;
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(Promise.all([self.clients.claim(), caches.delete('mata-fechada-v1')])));
 const cofre = () => caches.open(COFRE);
 const caminho = u => { u = u.split(/[?#]/)[0]; return u.startsWith(RAIZ) ? decodeURIComponent(u.slice(RAIZ.length)) || 'index.html' : null; };
 const chave = (p, h) => RAIZ + p + '?h=' + h;
