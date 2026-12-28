@@ -1,0 +1,47 @@
+// A ligação entre os dois aparelhos.
+// 1) os dois falam por servidores públicos de mensagens (funciona em qualquer rede, inclusive 4G);
+// 2) por cima disso tentam a ligação direta, que é mais rápida. Se ela cair, a conversa volta sozinha para os servidores.
+// Tudo vai cifrado com uma chave tirada do código da sala.
+const SERVS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const tE = new TextEncoder(), tD = new TextDecoder(), sorte = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v => (v % 36).toString(36)).join('');
+// MQTT 3.1.1, só o necessário
+function servidor(url, topico, aoChegar, aoMudar) { let ws = null, vivo = false, morto = false, tenta = 0, pong = 0, bat = null, resto = new Uint8Array(0);
+  const txt = s => { const b = tE.encode(s); return [b.length >> 8, b.length & 255, ...b]; }, pac = (tipo, ...ps) => { let n = 0; for (const p of ps) n += p.length; const tam = []; let q = n; do { let b = q % 128; q = q / 128 | 0; if (q) b |= 128; tam.push(b); } while (q); const o = new Uint8Array(1 + tam.length + n); o[0] = tipo; o.set(tam, 1); let i = 1 + tam.length; for (const p of ps) { o.set(p, i); i += p.length; } return o; };
+  const envia = b => { if (ws?.readyState === 1) try { ws.send(b); return true; } catch {} return false; };
+  const abre = () => { if (morto) return; const w = ws = new WebSocket(url, 'mqtt'); w.binaryType = 'arraybuffer'; resto = new Uint8Array(0); const lim = setTimeout(() => { if (ws === w && !vivo) w.close(); }, 9000);
+    w.onopen = () => envia(pac(0x10, txt('MQTT'), [4, 2, 0, 40], txt('zk' + sorte(16)))); w.onmessage = e => { if (ws === w) le(new Uint8Array(e.data)); };
+    w.onclose = w.onerror = () => { clearTimeout(lim); if (ws !== w) return; ws = null; if (vivo) { vivo = false; aoMudar(); } if (!morto) setTimeout(abre, Math.min(6000, 500 * 2 ** tenta++)); }; };
+  const le = d => { const j = new Uint8Array(resto.length + d.length); j.set(resto); j.set(d, resto.length); let i = 0; while (i + 2 <= j.length) { let n = 0, m = 1, k = i + 1, b; do { if (k >= j.length) { resto = j.slice(i); return; } b = j[k++]; n += (b & 127) * m; m *= 128; } while (b & 128); if (k + n > j.length) break; const t = j[i] >> 4, p = j.subarray(k, k + n); i = k + n; pong = performance.now(); if (t === 2) { if (p[1]) { ws?.close(); return; } envia(pac(0x82, [0, 1], txt(topico), [0])); } else if (t === 9) { vivo = true; tenta = 0; aoMudar(); } else if (t === 3) { const l = p[0] << 8 | p[1]; aoChegar(p.slice(2 + l)); } } resto = j.slice(i); };
+  bat = setInterval(() => { if (!vivo) return; if (performance.now() - pong > 26000) { ws?.close(); return; } envia(pac(0xc0)); }, 10000); abre();
+  return { get vivo() { return vivo; }, pub: (tp, b) => vivo && envia(pac(0x30, txt(tp), b)),
+    // o iPhone corta a ligação quando o jogo sai da tela: ao voltar, confere na hora
+    acorda() { if (morto) return; if (!vivo) return; const a = performance.now(); envia(pac(0xc0)); setTimeout(() => { if (pong < a && ws) { const w = ws; ws = null; vivo = false; try { w.onclose = w.onerror = null; w.close(); } catch {} aoMudar(); abre(); } }, 2500); },
+    fecha() { morto = true; clearInterval(bat); if (ws) { envia(pac(0xe0)); ws.close(); } } }; }
+export function criaPonte({ codigo, host, aoAbrir, aoReceber, aoFechar, aoEstado }) {
+  const eu = sorte(10), lado = host ? 'h' : 'c', outro = host ? 'c' : 'h', L = []; let chave = null, base = '', par = null, seq = 0, vistoN = 0, visto = 0, fim = false, fila = [], pc = null, dc = null, direto = false, tick = null, ola = null, tentou = 0, cheiaEm = 0, saida = Promise.resolve(), entrada = Promise.resolve(), estado = '';
+  const cfg = window.PONTE || {}, muda = s => { if (s !== estado) { estado = s; aoEstado?.(s); } };
+  const manda = m => { if (fim || !chave) return; const x = JSON.stringify(m); saida = saida.then(async () => { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, chave, tE.encode(x))), o = new Uint8Array(12 + c.length); o.set(iv); o.set(c, 12); for (const s of L) s.pub(base + outro, o); }).catch(() => {}); };
+  const chega = b => { entrada = entrada.then(async () => { let m; try { m = JSON.parse(tD.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, chave, b.slice(12)))); } catch { return; } trata(m); }); };
+  const abriu = () => { cheiaEm = 0; visto = performance.now(); muda('ligado'); aoAbrir(); if (!host) setTimeout(oferta, 900); };
+  // cada pacote chega repetido (um por servidor): o número de ordem joga fora o que já passou
+  const trata = m => { if (fim || m.e === eu) return;
+    if (m.k === 'ola' && host) { if (par && par !== m.e && performance.now() - visto < 9000) return manda({ e: eu, k: 'cheia', a: m.e }); const novo = par !== m.e; if (novo) { largaDireto(); par = m.e; vistoN = 0; fila = []; } manda({ e: eu, k: 'sim', a: m.e }); if (novo) abriu(); return; }
+    if (m.a !== eu) return; if (m.k === 'cheia') { // pode ser só a sua ligação antiga (você recarregou o jogo): insiste antes de desistir
+      if (!par) { cheiaEm ||= performance.now(); if (performance.now() - cheiaEm > 20000) { muda('cheia'); fecha(); } } return; }
+    if (m.k === 'sim' && !host) { if (par === m.e) return; largaDireto(); par = m.e; vistoN = 0; fila = []; return abriu(); }
+    if (m.e !== par) return; visto = performance.now(); if (m.k === 'd') return lote(m.n, m.d); if (m.k === 's') return sinal(m.d).catch(() => {}); if (m.k === 'tchau') { par = null; largaDireto(); muda('esperando'); aoFechar('saiu'); } };
+  const lote = (n, d) => { if (n <= vistoN) return; vistoN = n; for (const m of d) aoReceber(m); };
+  // ligação direta
+  const largaDireto = () => { direto = false; try { dc?.close(); pc?.close(); } catch {} dc = pc = null; };
+  const cano = d => { dc = d; d.onopen = () => { direto = true; }; d.onclose = () => { if (dc === d) direto = false; }; d.onmessage = e => { visto = performance.now(); const [n, l] = JSON.parse(e.data); lote(n, l); }; };
+  const faz = () => { largaDireto(); const p = pc = new RTCPeerConnection({ iceServers: cfg.ice || [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }); p.onicecandidate = e => { if (e.candidate && pc === p) manda({ e: eu, a: par, k: 's', d: { c: e.candidate.toJSON() } }); }; p.onconnectionstatechange = () => { if (pc === p && /failed|disconnected|closed/.test(p.connectionState)) { direto = false; if (p.connectionState === 'failed' && !host && tentou++ < 3) setTimeout(oferta, 8000); } }; p.gelo = []; return p; };
+  const oferta = async () => { if (fim || !par || direto || cfg.semDireto || !window.RTCPeerConnection) return; try { const p = faz(); cano(p.createDataChannel('jogo')); await p.setLocalDescription(await p.createOffer()); manda({ e: eu, a: par, k: 's', d: { s: p.localDescription.toJSON() } }); } catch {} };
+  const sinal = async d => { if (cfg.semDireto) return; if (d.s) { let p = pc; if (d.s.type === 'offer') { p = faz(); p.ondatachannel = e => cano(e.channel); } if (!p) return; await p.setRemoteDescription(d.s); p.pronto = true; for (const c of p.gelo) p.addIceCandidate(c).catch(() => {}); p.gelo = []; if (d.s.type === 'offer') { await p.setLocalDescription(await p.createAnswer()); manda({ e: eu, a: par, k: 's', d: { s: p.localDescription.toJSON() } }); } } else if (d.c && pc) { if (pc.pronto) pc.addIceCandidate(d.c).catch(() => {}); else pc.gelo.push(d.c); } };
+  // junta as mensagens de cada instante num pacote só
+  const despacha = () => { if (!par || fim) return; const agora = performance.now(); if (agora - visto > 12000) { const p = par; par = null; largaDireto(); muda('esperando'); void p; aoFechar('caiu'); return; } if (!fila.length) { if (agora - (despacha.t || 0) < 2500) return; } despacha.t = agora; const d = fila, n = ++seq; fila = []; if (direto && dc?.readyState === 'open' && dc.bufferedAmount < 200000) try { return dc.send(JSON.stringify([n, d])); } catch {} manda({ e: eu, a: par, k: 'd', n, d }); };
+  const acorda = () => { if (!document.hidden) for (const s of L) s.acorda(); }; document.addEventListener('visibilitychange', acorda); addEventListener('pageshow', acorda); addEventListener('online', acorda);
+  const fecha = () => { if (fim) return; if (par) manda({ e: eu, a: par, k: 'tchau' }); saida.finally(() => setTimeout(() => { fim = true; for (const s of L) s.fecha(); }, 150)); clearInterval(tick); clearInterval(ola); largaDireto(); par = null; document.removeEventListener('visibilitychange', acorda); };
+  (async () => { const h = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', tE.encode(s))); chave = await crypto.subtle.importKey('raw', await h('zecker-chave|' + codigo), 'AES-GCM', false, ['encrypt', 'decrypt']); base = 'zecker/v1/' + [...await h('zecker-sala|' + codigo)].slice(0, 10).map(v => v.toString(16).padStart(2, '0')).join('') + '/';
+    const mudou = () => { if (fim) return; const v = L.some(s => s?.vivo); if (!v) muda('semrede'); else if (!par) { muda('esperando'); if (!host) manda({ e: eu, k: 'ola' }); } }; for (const u of cfg.servs || SERVS) L.push(servidor(u, base + lado, chega, mudou));
+    tick = setInterval(despacha, cfg.ms || 66); if (!host) ola = setInterval(() => { if (!par) manda({ e: eu, k: 'ola' }); }, 1600); })();
+  return { get open() { return !!par; }, get direto() { return direto; }, get estado() { return estado; }, get servidores() { return L.map(s => s.vivo); }, send: m => { if (par) fila.push(m); }, fecha }; }
