@@ -1,1 +1,9 @@
 Modelos e texturas: Poly Haven e ambientCG (CC0). Personagem base e animações: Microsoft Rocketbox (MIT, ver rocketbox-license.txt). Sons: Kenney (CC0). Motor: three.js (MIT). Coletânea de recursos: npmiaman/game-forge.
+
+Armas (Sketchfab, licença CC BY 4.0, https://creativecommons.org/licenses/by/4.0/; malhas simplificadas e texturas reduzidas para o jogo):
+- Colt M1911, de Peanut_Butcher
+- Nagant carbine, de eMountain95
+- Honey Badger, de bagusmars
+- Old Survival Knife, de Vishal_R
+- Bearded Axe, de Eve Bat Studios
+- Fabarm SDASS, de Javier Clemente García (elgeosprods)

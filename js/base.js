@@ -21,7 +21,13 @@ for (const k of ['physical', 'standard', 'lambert', 'basic', 'phong']) Object.as
 export function defPostes(n) { for (let i = 0; i < n; i++) { glob.pl.push(new T.Vector4(0, -99, 0, 0)); glob.pc.push(new T.Vector3(1, 1, 1)); } T.ShaderChunk.fog_pars_fragment = `uniform vec4 gPl[${n}]; uniform vec3 gPc[${n}];\n` + T.ShaderChunk.fog_pars_fragment;
   T.ShaderChunk.lights_fragment_end += `
 #if defined(STANDARD)
-{ vec3 pwp=cameraPosition-vViewPosition*mat3(viewMatrix), pwn=normal*mat3(viewMatrix), pwv=normalize(vViewPosition*mat3(viewMatrix)); float pa=max(material.roughness,.09); pa*=pa; for(int i=0;i<${n};i++){ if(gPl[i].w<.004) continue; vec3 pL=gPl[i].xyz-pwp; float pd=dot(pL,pL); if(pd>900.) continue; vec3 pl=pL*inversesqrt(pd); float at=gPl[i].w*(.30+.70*smoothstep(-.1,.5,pl.y))/(1.+pd*.085)*smoothstep(900.,250.,pd); float nl=dot(pwn,pl); float nw=clamp(nl*.8+.2,0.,1.); reflectedLight.directDiffuse+=gPc[i]*at*nw*nw*1.5*material.diffuseColor; if(nl>0.){ vec3 ph=normalize(pl+pwv); float hn=max(dot(pwn,ph),0.), dd=hn*hn*(pa*pa-1.)+1.; reflectedLight.directSpecular+=gPc[i]*at*nl*min(pa*pa/(dd*dd),60.)*.10; } } }
+{ vec3 pwp=cameraPosition-vViewPosition*mat3(viewMatrix), pwn=normal*mat3(viewMatrix), pwv=normalize(vViewPosition*mat3(viewMatrix)); float pa=max(material.roughness,.09); pa*=pa; for(int i=0;i<${n};i++){ if(gPl[i].w<.004) continue; vec3 pL=gPl[i].xyz-pwp; float pd=dot(pL,pL); if(pd>900.) continue; vec3 pl=pL*inversesqrt(pd); float at=gPl[i].w*(.30+.70*smoothstep(-.1,.5,pl.y))/(1.+pd*.085)*smoothstep(900.,250.,pd); float nl=dot(pwn,pl); 
+#ifdef CORPO
+ float nw=clamp(nl*.92+.08,0.,1.);
+#else
+ float nw=clamp(nl*.8+.2,0.,1.);
+#endif
+ reflectedLight.directDiffuse+=gPc[i]*at*nw*nw*1.5*cpD*material.diffuseColor; if(nl>0.){ vec3 ph=normalize(pl+pwv); float hn=max(dot(pwn,ph),0.), dd=hn*hn*(pa*pa-1.)+1.; reflectedLight.directSpecular+=gPc[i]*at*nl*min(pa*pa/(dd*dd),60.)*.10*cpS*(1.-.88*smoothstep(.62,.95,material.roughness)); } } }
 #endif
 `; }
 T.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
@@ -41,7 +47,14 @@ float ng = pow(max(dot(vNeb/nd, (viewMatrix*vec4(gSol,0.)).xyz),0.), 5.);
 if(gNev.x>.001){ vec3 nw=vNeb*mat3(viewMatrix); float nk=.42, y0=max(cameraPosition.y-gNev.y,-.5), dy=nw.y; float od=exp(-nk*y0)*(abs(dy)>.01?(1.-exp(-nk*dy))/(nk*dy):1.)*nd; vec2 np=cameraPosition.xz+nw.xz*.8; float nn=.5+.5*sin(np.x*.17+gNev.z*.21+sin(np.y*.11)*1.7)*sin(np.y*.14-gNev.z*.16+sin(np.x*.07+1.)*1.9); nf=1.-(1.-nf)*exp(-min(od,60.)*gNev.x*(.30+1.25*nn)); }
 gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor*(1.+gNev.w) + gBri*ng, nf);
 #endif`;
-T.ShaderChunk.lights_fragment_end += '\n{ float hy=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.5+.5; vec3 hem=mix(vec3(.60,.53,.44),vec3(1.14,1.18,1.26),hy); reflectedLight.indirectDiffuse*=gAmb*hem; reflectedLight.indirectSpecular*=gAmb; }\n';
+T.ShaderChunk.lights_fragment_end += `
+float cpD=1., cpS=1.;
+#if defined(CORPO) && defined(STANDARD)
+{ // tecido: quanto a dobra desvia da superfície lisa, mais funda e escura ela é
+ float db=smoothstep(.45,.95,dot(normal,nonPerturbedNormal));  float dt2=mix(.30,1.15,db);
+ float hc=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.5+.5; reflectedLight.indirectDiffuse*=dt2*(.55+.75*hc*hc); reflectedLight.directDiffuse*=mix(.45,1.06,db); reflectedLight.directSpecular*=.10*db; reflectedLight.indirectSpecular*=.14*db; cpD=mix(.40,1.15,db); cpS=.05*db; }
+#endif
+`; T.ShaderChunk.lights_fragment_end += '\n{ float hy=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.5+.5; vec3 hem=mix(vec3(.60,.53,.44),vec3(1.14,1.18,1.26),hy); reflectedLight.indirectDiffuse*=gAmb*hem; reflectedLight.indirectSpecular*=gAmb; }\n';
 
 // textura de ruído pequena para musgo e ferrugem
 const N = 256, dados = new Uint8Array(N * N * 4);
@@ -60,6 +73,12 @@ export function tex(n, cor = true, rep = true) { const ch = n + cor + rep; if (c
   const t = new T.Texture(); IBL.load(p + n + '.webp', im => { t.image = im; t.needsUpdate = true; ok(); }, undefined, ok); t.flipY = false; t.onUpdate = () => larga(t); if (cor) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = perfil.aniso; cacheTex.set(ch, t); return t; }
 export function larga(t) { const im = t.source.data; if (im && im.close) { const w = im.width, h = im.height; setTimeout(() => { im.close(); t.source.data = { width: w, height: h }; }, 0); } }
 export const amb = { env: null, lista: [] };
+T.ShaderChunk.normal_fragment_maps += `
+#if defined(FINO) && defined(USE_MAP)
+{ float fd=length(vViewPosition), ff=smoothstep(8.,1.6,fd); if(ff>.01){ vec2 fu=vMapUv*FINO; float fa=dot(texture2D(map,fu).rgb,vec3(.4,.4,.2)), fb=dot(texture2D(map,fu,3.5).rgb,vec3(.4,.4,.2)), fh=clamp(fa/max(fb,.012)-1.,-.7,.9); diffuseColor.rgb*=1.+fh*.55*ff; roughnessFactor=clamp(roughnessFactor-fh*.22*ff,.04,1.);
+ vec3 px=dFdx(-vViewPosition), py=dFdy(-vViewPosition), r1=cross(py,normal), r2=cross(normal,px); float de=dot(px,r1); vec3 gr=sign(de)*(dFdx(fh)*r1+dFdy(fh)*r2); normal=normalize(abs(de)*normal-gr*.0016*ff); } }
+#endif
+`;
 // gente e zumbi: luz que vem de trás não vaza pelas dobras da malha
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'CORPOLUZ RE_Direct( directLight,');
 T.ShaderChunk.lights_physical_pars_fragment += `
@@ -70,7 +89,7 @@ T.ShaderChunk.lights_physical_pars_fragment += `
 #endif
 `;
 T.ShaderChunk.lights_phong_pars_fragment += '\n#define CORPOLUZ\n'; T.ShaderChunk.lights_lambert_pars_fragment += '\n#define CORPOLUZ\n'; T.ShaderChunk.lights_toon_pars_fragment += '\n#define CORPOLUZ\n';
-export const corpoLuz = m => { (m.defines ||= {}).CORPO = ''; m.needsUpdate = true; return m; };
+export const corpoLuz = m => { (m.defines ||= {}).CORPO = ''; delete m.defines.FINO; m.needsUpdate = true; return m; };
 export function luzAmb(m, k = 1) { m.envMapIntensity = k; m.userData.k = k; amb.lista.push(m); if (amb.env) m.envMap = amb.env; return m; }
 
 // materiais: musgo cresce com o ruído do mundo, no topo das faces e perto do chão
@@ -101,23 +120,30 @@ const cacheT = {};
 export function mat(n, o = {}) {
   const c = cacheT[n] ||= { map: tex(n), normalMap: tex(n + '_n', false), ...(perfil.movel || NOVAS.has(n) ? {} : { roughnessMap: tex(n + '_r', false) }) };
   const m = new T.MeshStandardMaterial({ ...c, color: o.cor ?? '#fff', roughness: perfil.movel ? Math.min(o.rug ?? 1, .9) : o.rug ?? 1, metalness: o.metal ?? 0, side: o.lado ?? T.FrontSide });
-  if (o.normal) m.normalScale.setScalar(o.normal);
+  if (o.normal) m.normalScale.setScalar(o.normal); if (perfil.fino) m.defines = { ...m.defines, FINO: ({ tijoloa: '3.3', tijolob: '3.3', tijoloc: '3.1', ladrilho: '3.', xadrez: '3.', tecido: '2.1', praca: '3.7' }[n] || '4.7') };
   luzAmb(m, o.k ?? 1); if (o.musgo !== undefined) musgar(m, o.musgo, o.ferrugem || 0); return m;
 }
 export const liso = (cor, o = {}) => luzAmb(new T.MeshStandardMaterial({ color: cor, roughness: o.rug ?? .85, metalness: o.metal ?? 0, side: o.lado ?? T.FrontSide }), o.k ?? 1);
 
 // construtor: junta caixas e faces por material, com UV em metros
+const ESC = {}, LISO9 = /^(vidro|led|painel|neon|tela|espelho|carpete|pintura|gesso|xadrez|granilite|pisovelho|laminado|parq|marmore$|acesa|cortina|arame|escuro|livro)/;
 export class Obra {
   constructor() { this.p = new Map(); }
   g(m) { let q = this.p.get(m); if (!q) this.p.set(m, q = { v: [], n: [], u: [], i: [] }); return q; }
-  face(m, a, b, c, d, gira = false, des = 0) { const g = this.g(m), k = g.v.length / 3, s = TAM[m.split('_')[0]] || 1;
-    const A = new T.Vector3(...a), U = new T.Vector3(...b).sub(A), V = new T.Vector3(...d).sub(A), n = U.clone().cross(V).normalize();
-    const e = Math.abs(n.y) > .7 ? [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, -1)] : Math.abs(n.x) > Math.abs(n.z) ? [new T.Vector3(0, 0, -Math.sign(n.x)), new T.Vector3(0, 1, 0)] : [new T.Vector3(Math.sign(n.z) || 1, 0, 0), new T.Vector3(0, 1, 0)];
-    if (gira === 2) { e[0] = U.clone().normalize(); e[1] = V.clone().normalize(); }
-    for (const p of [a, b, c, d]) { g.v.push(...p); g.n.push(n.x, n.y, n.z); const P = new T.Vector3(...p); let x = P.dot(e[0]) / s + des, y = P.dot(e[1]) / s + des * .37; if (gira === true) [x, y] = [y, x]; g.u.push(x, y); }
+  face(m, a, b, c, d, gira = false, des = 0) { const g = this.g(m), k = g.v.length / 3; let s = ESC[m]; if (s === undefined) s = ESC[m] = TAM[m.split('_')[0]] || 1;
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    let ax, ay, az, bx, by, bz; if (gira === 2) { const p = Math.hypot(ux, uy, uz) || 1, q = Math.hypot(vx, vy, vz) || 1; ax = ux / p; ay = uy / p; az = uz / p; bx = vx / q; by = vy / q; bz = vz / q; } else if (Math.abs(ny) > .7) { ax = 1; ay = az = bx = by = 0; bz = -1; } else if (Math.abs(nx) > Math.abs(nz)) { ax = ay = bx = bz = 0; az = -Math.sign(nx); by = 1; } else { ax = Math.sign(nz) || 1; ay = az = bx = bz = 0; by = 1; }
+    for (const p of [a, b, c, d]) { g.v.push(p[0], p[1], p[2]); g.n.push(nx, ny, nz); const x = (p[0] * ax + p[1] * ay + p[2] * az) / s + des, y = (p[0] * bx + p[1] * by + p[2] * bz) / s + des * .37; gira === true ? g.u.push(y, x) : g.u.push(x, y); }
     g.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  // móvel de perto não tem quina viva: as arestas são chanfradas e pegam a luz
+  chanfra(m, x0, y0, z0, x1, y1, z1, c, gira, des) { const X0 = x0 + c, X1 = x1 - c, Y0 = y0 + c, Y1 = y1 - c, Z0 = z0 + c, Z1 = z1 - c, F = (...q) => this.face(m, ...q, gira, des), T3 = (p, q, r) => this.tri(m, p, q, r);
+    F([X0, Y0, z1], [X1, Y0, z1], [X1, Y1, z1], [X0, Y1, z1]); F([X1, Y0, z0], [X0, Y0, z0], [X0, Y1, z0], [X1, Y1, z0]); F([x1, Y0, Z1], [x1, Y0, Z0], [x1, Y1, Z0], [x1, Y1, Z1]); F([x0, Y0, Z0], [x0, Y0, Z1], [x0, Y1, Z1], [x0, Y1, Z0]); F([X0, y1, Z1], [X1, y1, Z1], [X1, y1, Z0], [X0, y1, Z0]); F([X0, y0, Z0], [X1, y0, Z0], [X1, y0, Z1], [X0, y0, Z1]);
+    F([X1, Y0, z1], [x1, Y0, Z1], [x1, Y1, Z1], [X1, Y1, z1]); F([x0, Y0, Z1], [X0, Y0, z1], [X0, Y1, z1], [x0, Y1, Z1]); F([x1, Y0, Z0], [X1, Y0, z0], [X1, Y1, z0], [x1, Y1, Z0]); F([X0, Y0, z0], [x0, Y0, Z0], [x0, Y1, Z0], [X0, Y1, z0]);
+    F([X0, Y1, z1], [X1, Y1, z1], [X1, y1, Z1], [X0, y1, Z1]); F([X1, Y1, z0], [X0, Y1, z0], [X0, y1, Z0], [X1, y1, Z0]); F([x1, Y1, Z1], [x1, Y1, Z0], [X1, y1, Z0], [X1, y1, Z1]); F([x0, Y1, Z0], [x0, Y1, Z1], [X0, y1, Z1], [X0, y1, Z0]);
+    T3([X1, Y1, z1], [x1, Y1, Z1], [X1, y1, Z1]); T3([x0, Y1, Z1], [X0, Y1, z1], [X0, y1, Z1]); T3([x1, Y1, Z0], [X1, Y1, z0], [X1, y1, Z0]); T3([X0, Y1, z0], [x0, Y1, Z0], [X0, y1, Z0]);
+    if (y0 > .05 && y1 - y0 < .12) { F([X0, y0, Z1], [X1, y0, Z1], [X1, Y0, z1], [X0, Y0, z1]); F([X1, y0, Z0], [X0, y0, Z0], [X0, Y0, z0], [X1, Y0, z0]); F([X1, y0, Z1], [X1, y0, Z0], [x1, Y0, Z0], [x1, Y0, Z1]); F([X0, y0, Z0], [X0, y0, Z1], [x0, Y0, Z1], [x0, Y0, Z0]); } }
   // f: material único ou {px,nx,py,ny,pz,nz,t}
-  caixa(f, x0, y0, z0, x1, y1, z1, gira = false, des = 0) { const m = k => typeof f === 'string' ? f : (f[k] ?? f.t);
+  caixa(f, x0, y0, z0, x1, y1, z1, gira = false, des = 0) { if (this.ch && typeof f === 'string' && !LISO9.test(f)) { const a = x1 - x0, b = y1 - y0, c = z1 - z0, e = Math.min(a, b, c); if (e >= .026 && Math.max(a, c) < 3.4 && b < 2.5) return this.chanfra(f, x0, y0, z0, x1, y1, z1, Math.min(.014, e * .24), gira, des); } const m = k => typeof f === 'string' ? f : (f[k] ?? f.t);
     const F = (k, ...q) => { const w = m(k); if (w) this.face(w, ...q, gira, des); };
     F('pz', [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); F('nz', [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
     F('px', [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]); F('nx', [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
@@ -128,7 +154,7 @@ export class Obra {
     const c = [P(A, -1, -1), P(A, 1, -1), P(A, 1, 1), P(A, -1, 1), P(B, -1, -1), P(B, 1, -1), P(B, 1, 1), P(B, -1, 1)];
     for (const [i, j, k, n] of [[0, 1, 2, 3], [5, 4, 7, 6], [1, 5, 6, 2], [4, 0, 3, 7], [3, 2, 6, 7], [4, 5, 1, 0]]) this.face(m, c[i], c[j], c[k], c[n], gira); }
   tri(m, a, b, c) { this.face(m, a, b, c, c); const g = this.g(m); g.i.length -= 3; }
-  monta(mats, sombra = true) { const G = new T.Group(); for (const [k, g] of this.p) { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(g.v, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); b.setAttribute('uv', new T.Float32BufferAttribute(g.u, 2)); b.setIndex(g.i);
+  monta(mats, sombra = true) { const G = new T.Group(); for (const [k, g] of this.p) { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(g.v, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); b.setAttribute('uv', new T.Float32BufferAttribute(g.u, 2)); b.setIndex(g.i); b.userData.obra = 1;
       const m = new T.Mesh(b, mats[k]); if (!mats[k]) console.log('sem material', k); m.castShadow = sombra && !mats[k].transparent; m.receiveShadow = true; m.name = k; G.add(m); } return G; }
 }
 // balanço do vento para plantas
