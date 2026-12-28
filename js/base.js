@@ -70,8 +70,19 @@ export const espera = [], perfil = { movel: false, aniso: 6 };
 // cada textura é carregada uma vez só; no celular usa versões menores e larga a cópia da memória depois de enviar à GPU
 const NOVAS = new Set('asfalto asfalto2 calcada praca tijoloa tijolob tijoloc bloco cimento pintura xadrez granilite pisovelho laminado'.split(' ')), cacheTex = new Map(), PEQ = new Set('madeira reboco ferrugem zinco telhado tronco tecido ladrilho'.split(' '));
 export function tex(n, cor = true, rep = true) { const ch = n + cor + rep; if (cacheTex.has(ch)) return cacheTex.get(ch); let ok; espera.push(new Promise(r => ok = r)); const p = perfil.movel && (PEQ.has(n) || n.endsWith('_n')) && !NOVAS.has(n.split('_')[0]) ? 'tl/' : 't/';
-  const t = new T.Texture(); IBL.load(p + n + '.webp', im => { t.image = im; t.needsUpdate = true; ok(); }, undefined, ok); t.flipY = false; t.onUpdate = () => larga(t); if (cor) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = perfil.aniso; cacheTex.set(ch, t); return t; }
-export function larga(t) { const im = t.source.data; if (im && im.close) { const w = im.width, h = im.height; setTimeout(() => { im.close(); t.source.data = { width: w, height: h }; }, 0); } }
+  const t = new T.Texture(); IBL.load(p + n + '.webp', im => { t.image = im; t.needsUpdate = true; ok(); }, undefined, ok); t.userData.volta = () => IBL.loadAsync(p + n + '.webp'); t.flipY = false; t.onUpdate = () => larga(t); if (cor) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = perfil.aniso; cacheTex.set(ch, t); return t; }
+export function larga(t) { const im = t.source.data; if (im && im.close) { const w = im.width, h = im.height; t.userData.naPlaca = true; setTimeout(() => { im.close(); if (t.source.data === im) t.source.data = { width: w, height: h }; }, 0); } }
+// letreiro pintado uma vez só: depois de ir para a placa, o desenho sai da memória
+export function largaTela(t) { t.onUpdate = () => { const c = t.source.data; if (!c?.getContext) return; setTimeout(() => { t.source.data = { width: c.width, height: c.height }; c.width = c.height = 0; }, 0); }; return t; }
+// modelo 3D: guarda de onde veio cada textura, para poder tirar da memória e buscar de novo
+export function marcaTex(cena, busca) { const L = [], anda = (raiz, f) => { const v = new Set(); raiz.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) { const t = m[k]; if (t && !v.has(t)) { v.add(t); f(t); } } }); }; let pend = null; anda(cena, t => { const i = L.length; L.push(t); t.anisotropy = perfil.aniso; t.onUpdate = () => larga(t); t.userData.volta = async () => { pend ||= busca().then(g => { const N = []; anda(g.scene, q => N.push(q.source.data)); setTimeout(() => { pend = null; N.forEach(im => im?.usada || im?.close?.()); }, 4000); return N; }); const im = (await pend)[i]; if (im) im.usada = true; return im; }; }); }
+// tira da placa de vídeo o que o trecho novo não usa. Se algo daqui voltar a aparecer, a textura é buscada de novo sozinha
+export function soltaTex(t) { if (!t.userData.volta || !t.userData.naPlaca) return false; t.userData.naPlaca = false; t.dispose(); const s = t.source; let vaz = null; const poe = v => Object.defineProperty(s, 'data', { value: v, writable: true, configurable: true, enumerable: true });
+  Object.defineProperty(s, 'data', { configurable: true, enumerable: true, set: poe, get() { if (!vaz) { vaz = document.createElement('canvas'); vaz.width = vaz.height = 1; const g = vaz.getContext('2d'); g.fillStyle = '#555'; g.fillRect(0, 0, 1, 1); t.userData.volta().then(im => { if (!im) return; t.dispose(); poe(im); t.needsUpdate = true; }).catch(() => { setTimeout(() => { vaz = null; t.dispose(); t.needsUpdate = true; }, 5000); }); } return vaz; } }); return true; }
+
+// geometria parada: depois de ir para a placa, a cópia da memória comum não serve para mais nada
+const some = function () { this.array = new this.array.constructor(0); };
+export function enxuga(g) { if (!perfil.movel) return g; g.boundingSphere || g.computeBoundingSphere(); g.boundingBox || g.computeBoundingBox(); for (const a of [...Object.values(g.attributes), g.index]) if (a && !a.isInterleavedBufferAttribute) a.onUpload(some); return g; }
 export const amb = { env: null, lista: [] };
 T.ShaderChunk.normal_fragment_maps += `
 #if defined(FINO) && defined(USE_MAP)
@@ -154,7 +165,7 @@ export class Obra {
     const c = [P(A, -1, -1), P(A, 1, -1), P(A, 1, 1), P(A, -1, 1), P(B, -1, -1), P(B, 1, -1), P(B, 1, 1), P(B, -1, 1)];
     for (const [i, j, k, n] of [[0, 1, 2, 3], [5, 4, 7, 6], [1, 5, 6, 2], [4, 0, 3, 7], [3, 2, 6, 7], [4, 5, 1, 0]]) this.face(m, c[i], c[j], c[k], c[n], gira); }
   tri(m, a, b, c) { this.face(m, a, b, c, c); const g = this.g(m); g.i.length -= 3; }
-  monta(mats, sombra = true) { const G = new T.Group(); for (const [k, g] of this.p) { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(g.v, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); b.setAttribute('uv', new T.Float32BufferAttribute(g.u, 2)); b.setIndex(g.i); b.userData.obra = 1;
+  monta(mats, sombra = true) { const G = new T.Group(); for (const [k, g] of this.p) { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(g.v, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); b.setAttribute('uv', new T.Float32BufferAttribute(g.u, 2)); b.setIndex(g.i); b.userData.obra = 1; enxuga(b);
       const m = new T.Mesh(b, mats[k]); if (!mats[k]) console.log('sem material', k); m.castShadow = sombra && !mats[k].transparent; m.receiveShadow = true; m.name = k; G.add(m); } return G; }
 }
 // balanço do vento para plantas
