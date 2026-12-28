@@ -20,6 +20,7 @@ export function criaAcoes(H, Mao, E, chao, som, cena) {
   // vaivém de comer: leva rápido, segura na boca, volta devagar
   const vaiv = f => { f = ((f % 1) + 1) % 1; return f < .30 ? e(f / .30) : f < .52 ? 1 : f < .86 ? 1 - e((f - .52) / .34) : 0; };
   const nova = (o, j) => { if (o) o.suave = j; return o; };
+  A.termina = () => { if (mo.parent !== pai) pai.add(mo); mo.position.copy(p0); mo.quaternion.copy(q0); mo.scale.copy(s0); tampa.position.y = ty; tampa.position.z = tz; tampa.rotation.x = trx; mo.updateMatrixWorld(true); A.fase = null; };
   A.passo = dt => nova(A.quadro(dt), 13);
   A.quadro = dt => { atual(); if (!A.fase) { return null; } A.t += dt * A.vel; let k = Math.min(1, A.t / A.dur); const f = A.fase;
     H.ossos.Bip01_Head.getWorldPosition(boca).addScaledVector(F, .115).y += .012; H.ossos.Bip01_Spine2.getWorldPosition(peito);
