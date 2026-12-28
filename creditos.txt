@@ -1,0 +1,1 @@
+Modelos e texturas: Poly Haven e ambientCG (CC0). Personagem base e animações: Microsoft Rocketbox (MIT, ver rocketbox-license.txt). Sons: Kenney (CC0). Motor: three.js (MIT). Coletânea de recursos: npmiaman/game-forge.

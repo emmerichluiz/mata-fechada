@@ -1,0 +1,138 @@
+// Base: ruído, materiais, luz, neblina e construtor de geometria
+import * as T from 'three';
+export const SOL = new T.Vector3(0.34, 0.60, -0.72).normalize();
+export const uTempo = { value: 0 };
+let semente = 4242;
+export const rnd = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+export const rr = (a, b) => a + (b - a) * rnd();
+export const lerp = (a, b, t) => a + (b - a) * t;
+export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const suave = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+export function ruido(x, y) { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  return lerp(lerp(h2(i, j), h2(i + 1, j), u), lerp(h2(i, j + 1), h2(i + 1, j + 1), u), v); }
+export const fbm = (x, y) => ruido(x, y) * .55 + ruido(x * 2.1 + 9, y * 2.1) * .3 + ruido(x * 4.3, y * 4.3 + 5) * .15;
+
+// valores globais lidos por todos os materiais (objetos simples não são copiados pelo three, então mudar aqui muda tudo)
+export const glob = { sol: { x: SOL.x, y: SOL.y, z: SOL.z }, luz: { x: 0, y: 1, z: 0, w: 0 }, brilho: { x: .67, y: .52, z: .31 }, amb: { x: 1, y: 1, z: 1 }, nev: { x: 0, y: 0, z: 0, w: 0 }, pl: [], pc: [] }; // luz: chuva, força do sol, molhado, poças
+for (const k of ['physical', 'standard', 'lambert', 'basic', 'phong']) Object.assign(T.ShaderLib[k].uniforms, { gSol: { value: glob.sol }, gLuz: { value: glob.luz }, gBri: { value: glob.brilho }, gAmb: { value: glob.amb }, gNev: { value: glob.nev }, gPl: { value: glob.pl }, gPc: { value: glob.pc } });
+// luzes de rua sem custo de sombra: as n mais próximas iluminam tudo, com brilho no molhado
+export function defPostes(n) { for (let i = 0; i < n; i++) { glob.pl.push(new T.Vector4(0, -99, 0, 0)); glob.pc.push(new T.Vector3(1, 1, 1)); } T.ShaderChunk.fog_pars_fragment = `uniform vec4 gPl[${n}]; uniform vec3 gPc[${n}];\n` + T.ShaderChunk.fog_pars_fragment;
+  T.ShaderChunk.lights_fragment_end += `
+#if defined(STANDARD)
+{ vec3 pwp=cameraPosition-vViewPosition*mat3(viewMatrix), pwn=normal*mat3(viewMatrix), pwv=normalize(vViewPosition*mat3(viewMatrix)); float pa=max(material.roughness,.09); pa*=pa; for(int i=0;i<${n};i++){ if(gPl[i].w<.004) continue; vec3 pL=gPl[i].xyz-pwp; float pd=dot(pL,pL); if(pd>900.) continue; vec3 pl=pL*inversesqrt(pd); float at=gPl[i].w*(.30+.70*smoothstep(-.1,.5,pl.y))/(1.+pd*.085)*smoothstep(900.,250.,pd); float nl=dot(pwn,pl); float nw=clamp(nl*.8+.2,0.,1.); reflectedLight.directDiffuse+=gPc[i]*at*nw*nw*1.5*material.diffuseColor; if(nl>0.){ vec3 ph=normalize(pl+pwv); float hn=max(dot(pwn,ph),0.), dd=hn*hn*(pa*pa-1.)+1.; reflectedLight.directSpecular+=gPc[i]*at*nl*min(pa*pa/(dd*dd),60.)*.10; } } }
+#endif
+`; }
+T.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
+varying vec3 vNeb;
+#endif`;
+T.ShaderChunk.fog_vertex = `#ifdef USE_FOG
+vNeb = mvPosition.xyz;
+#endif`;
+T.ShaderChunk.fog_pars_fragment = `uniform vec3 gSol, gBri, gAmb; uniform vec4 gLuz, gNev;
+#ifdef USE_FOG
+uniform vec3 fogColor; varying vec3 vNeb; uniform float fogDensity;
+#endif`;
+T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+float nd = length(vNeb); float nf = 1.0 - exp(-fogDensity*fogDensity*nd*nd);
+float ng = pow(max(dot(vNeb/nd, (viewMatrix*vec4(gSol,0.)).xyz),0.), 5.);
+// neblina baixa: mais densa rente ao chão, em manchas que andam devagar
+if(gNev.x>.001){ vec3 nw=vNeb*mat3(viewMatrix); float nk=.42, y0=max(cameraPosition.y-gNev.y,-.5), dy=nw.y; float od=exp(-nk*y0)*(abs(dy)>.01?(1.-exp(-nk*dy))/(nk*dy):1.)*nd; vec2 np=cameraPosition.xz+nw.xz*.8; float nn=.5+.5*sin(np.x*.17+gNev.z*.21+sin(np.y*.11)*1.7)*sin(np.y*.14-gNev.z*.16+sin(np.x*.07+1.)*1.9); nf=1.-(1.-nf)*exp(-min(od,60.)*gNev.x*(.30+1.25*nn)); }
+gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor*(1.+gNev.w) + gBri*ng, nf);
+#endif`;
+T.ShaderChunk.lights_fragment_end += '\n{ float hy=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.5+.5; vec3 hem=mix(vec3(.60,.53,.44),vec3(1.14,1.18,1.26),hy); reflectedLight.indirectDiffuse*=gAmb*hem; reflectedLight.indirectSpecular*=gAmb; }\n';
+
+// textura de ruído pequena para musgo e ferrugem
+const N = 256, dados = new Uint8Array(N * N * 4);
+{ const p = (x, y, f) => { const q = (a) => ((a % f) + f) % f; const i = Math.floor(x * f), j = Math.floor(y * f); let u = x * f - i, v = y * f - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    return lerp(lerp(h2(q(i), q(j) + f), h2(q(i + 1), q(j) + f), u), lerp(h2(q(i), q(j + 1) + f), h2(q(i + 1), q(j + 1) + f), u), v); };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = x / N, b = y / N, k = (y * N + x) * 4;
+    dados[k] = 255 * (p(a, b, 4) * .5 + p(a, b, 9) * .3 + p(a, b, 21) * .2); dados[k + 1] = 255 * (p(a, b, 32) * .5 + p(a, b, 64) * .5); dados[k + 2] = 255 * p(a, b, 6); dados[k + 3] = 255; } }
+export const texRuido = new T.DataTexture(dados, N, N); texRuido.wrapS = texRuido.wrapT = T.RepeatWrapping; texRuido.minFilter = T.LinearMipmapLinearFilter; texRuido.magFilter = T.LinearFilter; texRuido.generateMipmaps = true; texRuido.needsUpdate = true;
+
+export const ger = new T.LoadingManager();
+const IBL = new T.ImageBitmapLoader(ger); IBL.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+export const espera = [], perfil = { movel: false, aniso: 6 };
+// cada textura é carregada uma vez só; no celular usa versões menores e larga a cópia da memória depois de enviar à GPU
+const NOVAS = new Set('asfalto asfalto2 calcada praca tijoloa tijolob tijoloc bloco cimento pintura xadrez granilite pisovelho laminado'.split(' ')), cacheTex = new Map(), PEQ = new Set('madeira reboco ferrugem zinco telhado tronco tecido ladrilho'.split(' '));
+export function tex(n, cor = true, rep = true) { const ch = n + cor + rep; if (cacheTex.has(ch)) return cacheTex.get(ch); let ok; espera.push(new Promise(r => ok = r)); const p = perfil.movel && (PEQ.has(n) || n.endsWith('_n')) && !NOVAS.has(n.split('_')[0]) ? 'tl/' : 't/';
+  const t = new T.Texture(); IBL.load(p + n + '.webp', im => { t.image = im; t.needsUpdate = true; ok(); }, undefined, ok); t.flipY = false; t.onUpdate = () => larga(t); if (cor) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = perfil.aniso; cacheTex.set(ch, t); return t; }
+export function larga(t) { const im = t.source.data; if (im && im.close) { const w = im.width, h = im.height; setTimeout(() => { im.close(); t.source.data = { width: w, height: h }; }, 0); } }
+export const amb = { env: null, lista: [] };
+export function luzAmb(m, k = 1) { m.envMapIntensity = k; m.userData.k = k; amb.lista.push(m); if (amb.env) m.envMap = amb.env; return m; }
+
+// materiais: musgo cresce com o ruído do mundo, no topo das faces e perto do chão
+export function musgar(m, q = .5, ferrugem = 0, tinta = null) {
+  const tf = ferrugem ? tex('ferrugem') : null;
+  m.onBeforeCompile = s => {
+    s.uniforms.tR = { value: texRuido }; if (tf) s.uniforms.tF = { value: tf };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec3 vOP;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz; vOP=transformed; vWN=inverseTransformDirection(transformedNormal,viewMatrix);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec3 vOP; uniform sampler2D tR; float gM; float gF;' + (tf ? 'uniform sampler2D tF;' : ''))
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 q1 = vec2(vWP.x+vWP.z*.83, vWP.y*.7+vWP.z*.31); vec2 q2=vWP.xz;
+      float up=clamp(normalize(vWN).y,0.,1.);
+      vec4 r1=mix(texture2D(tR,q1*.11),texture2D(tR,q2*.13),step(.6,up)); vec4 r2=mix(texture2D(tR,q1*.9),texture2D(tR,q2*.9),step(.6,up));
+      gF=0.; ${tf ? `{ vec2 qa=abs(vWN.y)>.6?vOP.xz:(abs(vWN.x*.5)>abs(vWN.z)?vOP.zy:vOP.xy); vec3 fe=texture2D(tF,vOP.xy*.55+vOP.z*.5).rgb;
+        float rr2=texture2D(tR,vOP.xy*.33+vOP.zz*.27).r*.75+r2.g*.35; gF=smoothstep(${(1.02 - ferrugem * .62).toFixed(3)},${(1.14 - ferrugem * .62).toFixed(3)},rr2+(.75-vOP.y)*.22);
+        fe=mix(fe*vec3(.62,.5,.45),vec3(.17,.075,.035)*(.5+r2.g),.45); diffuseColor.rgb*=.62+.6*r1.r; diffuseColor.rgb=mix(diffuseColor.rgb,fe,gF); }` : ''}
+      gM=smoothstep(.50,.72,r1.r*.72+r2.g*.24+up*.17+(1.-smoothstep(0.,2.6,vWP.y))*.16+${(q * .42 - .2).toFixed(3)})*${clamp(q * 1.5, 0, 1).toFixed(2)};
+      vec3 cm=mix(vec3(.028,.043,.010),vec3(.095,.125,.030),r2.g); diffuseColor.rgb=mix(diffuseColor.rgb,cm,gM*.92);
+      diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,1.2,vWP.y+r1.r*.6)); diffuseColor.rgb*=1.-.34*gLuz.z;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.96,max(gM,gF*.8)); roughnessFactor*=1.-.42*gLuz.z*(.4+.6*up);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(gM,gF);');
+  };
+  m.customProgramCacheKey = () => 'mg' + q + '_' + ferrugem; return m;
+}
+export const TAM = { tabua: 2.4, piso: 2.2, madeira: 1.6, papel: 2.5, reboco: 3, zinco: 2.4, telhado: 3.2, tronco: 1.4, tecido: .5, ladrilho: 2.2, casca: 2, ferrugem: 1.6, liso: 1, vidro: 1, escuro: 1, rust: 1.2 };
+const cacheT = {};
+export function mat(n, o = {}) {
+  const c = cacheT[n] ||= { map: tex(n), normalMap: tex(n + '_n', false), ...(perfil.movel || NOVAS.has(n) ? {} : { roughnessMap: tex(n + '_r', false) }) };
+  const m = new T.MeshStandardMaterial({ ...c, color: o.cor ?? '#fff', roughness: perfil.movel ? Math.min(o.rug ?? 1, .9) : o.rug ?? 1, metalness: o.metal ?? 0, side: o.lado ?? T.FrontSide });
+  if (o.normal) m.normalScale.setScalar(o.normal);
+  luzAmb(m, o.k ?? 1); if (o.musgo !== undefined) musgar(m, o.musgo, o.ferrugem || 0); return m;
+}
+export const liso = (cor, o = {}) => luzAmb(new T.MeshStandardMaterial({ color: cor, roughness: o.rug ?? .85, metalness: o.metal ?? 0, side: o.lado ?? T.FrontSide }), o.k ?? 1);
+
+// construtor: junta caixas e faces por material, com UV em metros
+export class Obra {
+  constructor() { this.p = new Map(); }
+  g(m) { let q = this.p.get(m); if (!q) this.p.set(m, q = { v: [], n: [], u: [], i: [] }); return q; }
+  face(m, a, b, c, d, gira = false, des = 0) { const g = this.g(m), k = g.v.length / 3, s = TAM[m.split('_')[0]] || 1;
+    const A = new T.Vector3(...a), U = new T.Vector3(...b).sub(A), V = new T.Vector3(...d).sub(A), n = U.clone().cross(V).normalize();
+    const e = Math.abs(n.y) > .7 ? [new T.Vector3(1, 0, 0), new T.Vector3(0, 0, -1)] : Math.abs(n.x) > Math.abs(n.z) ? [new T.Vector3(0, 0, -Math.sign(n.x)), new T.Vector3(0, 1, 0)] : [new T.Vector3(Math.sign(n.z) || 1, 0, 0), new T.Vector3(0, 1, 0)];
+    if (gira === 2) { e[0] = U.clone().normalize(); e[1] = V.clone().normalize(); }
+    for (const p of [a, b, c, d]) { g.v.push(...p); g.n.push(n.x, n.y, n.z); const P = new T.Vector3(...p); let x = P.dot(e[0]) / s + des, y = P.dot(e[1]) / s + des * .37; if (gira === true) [x, y] = [y, x]; g.u.push(x, y); }
+    g.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  // f: material único ou {px,nx,py,ny,pz,nz,t}
+  caixa(f, x0, y0, z0, x1, y1, z1, gira = false, des = 0) { const m = k => typeof f === 'string' ? f : (f[k] ?? f.t);
+    const F = (k, ...q) => { const w = m(k); if (w) this.face(w, ...q, gira, des); };
+    F('pz', [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]); F('nz', [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
+    F('px', [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]); F('nx', [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
+    F('py', [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]); F('ny', [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); }
+  // barra entre dois pontos
+  barra(m, a, b, l, e, gira = true) { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), L = d.length(); d.normalize(); const up = Math.abs(d.y) > .9 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0);
+    const s = d.clone().cross(up).normalize().multiplyScalar(l / 2), u = s.clone().cross(d).normalize().multiplyScalar(e / 2); const P = (q, i, j) => q.clone().addScaledVector(s, i).addScaledVector(u, j).toArray();
+    const c = [P(A, -1, -1), P(A, 1, -1), P(A, 1, 1), P(A, -1, 1), P(B, -1, -1), P(B, 1, -1), P(B, 1, 1), P(B, -1, 1)];
+    for (const [i, j, k, n] of [[0, 1, 2, 3], [5, 4, 7, 6], [1, 5, 6, 2], [4, 0, 3, 7], [3, 2, 6, 7], [4, 5, 1, 0]]) this.face(m, c[i], c[j], c[k], c[n], gira); }
+  tri(m, a, b, c) { this.face(m, a, b, c, c); const g = this.g(m); g.i.length -= 3; }
+  monta(mats, sombra = true) { const G = new T.Group(); for (const [k, g] of this.p) { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(g.v, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(g.n, 3)); b.setAttribute('uv', new T.Float32BufferAttribute(g.u, 2)); b.setIndex(g.i);
+      const m = new T.Mesh(b, mats[k]); if (!mats[k]) console.log('sem material', k); m.castShadow = sombra && !mats[k].transparent; m.receiveShadow = true; m.name = k; G.add(m); } return G; }
+}
+// balanço do vento para plantas
+export function vento(m, amp, base = 0, luz = .35) { const ab = m.userData.amb; m.onBeforeCompile = s => { s.uniforms.uT = uTempo;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;')
+      .replace('#include <project_vertex>', `vec4 wo=vec4(0.,0.,0.,1.);
+      #ifdef USE_INSTANCING
+      wo=instanceMatrix*wo;
+      #endif
+      wo=modelMatrix*wo; float al=max(0.,position.y-${base.toFixed(2)}); float vv=sin(uT*1.3+wo.x*.35+wo.z*.22+position.x*.5)+.5*sin(uT*3.1+wo.x+position.z*1.3);
+      transformed.x+=vv*al*${amp.toFixed(4)}; transformed.z+=vv*al*${(amp * .6).toFixed(4)};
+      #include <project_vertex>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;').replace('#include <opaque_fragment>', `{ vec3 sv=(viewMatrix*vec4(gSol,0.)).xyz; float tr=pow(max(dot(-normalize(vViewPosition),sv),0.),3.); float sh=clamp(dot(reflectedLight.directDiffuse,vec3(.4)),0.,1.);
+      ${ab ? `float ny=inverseTransformDirection(normal,viewMatrix).y*.5+.5; outgoingLight+=diffuseColor.rgb*mix(vec3(.10,.11,.075),vec3(.62,.72,.64),ny)*gAmb*${ab.toFixed(2)};` : ''}
+      outgoingLight+=diffuseColor.rgb*vec3(1.,.92,.55)*gLuz.y*(tr*2.2+.25)*(.25+sh*2.)*${luz.toFixed(2)}; }
+      #include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'v' + amp + base + luz + (ab || ''); return m; }
+
+// folhas: no computador, material completo; no celular, um bem mais barato com luz ambiente calculada na conta
+export function matFolha(o, k = 1) { if (!perfil.movel) return luzAmb(new T.MeshStandardMaterial(o), k); const { roughness, ...r } = o; const m = new T.MeshLambertMaterial(r); m.userData.amb = k; return m; }
