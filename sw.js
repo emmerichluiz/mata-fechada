@@ -24,9 +24,11 @@ async function pega(p, h) {
   for (const cache of ['default', 'reload']) { r = await fetch(RAIZ + p, { cache }); if (!r.ok) return r; b = await r.arrayBuffer(); if (await digital(b) === h) { const cab = { 'content-type': r.headers.get('content-type') || 'application/octet-stream' }; try { await c.put(k, new Response(b, { headers: cab })); } catch {} return new Response(b, { headers: cab }); } }
   return new Response(b, { headers: { 'content-type': r.headers.get('content-type') || 'application/octet-stream' } });
 }
+// vídeo do menu: o celular pede em pedaços; se já está guardado, corta daqui, senão deixa vir da internet
+async function pedaco(q, p) { const L = await leLista(false), g = L?.[p] && await (await cofre()).match(chave(p, L[p])); if (!g) return fetch(q); const b = await g.arrayBuffer(), m = /bytes=(\d*)-(\d*)/.exec(q.headers.get('range')), n = b.byteLength, i = m[1] ? +m[1] : n - +m[2], f = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1; return new Response(b.slice(i, f + 1), { status: 206, headers: { 'content-type': 'video/mp4', 'content-range': `bytes ${i}-${f}/${n}`, 'content-length': String(f + 1 - i), 'accept-ranges': 'bytes' } }); }
 async function deFora(u) { const c = await cofre(), g = await c.match(u); if (g) return g; const r = await fetch(u, { mode: 'cors', credentials: 'omit' }); if (r.ok) try { await c.put(u, r.clone()); } catch {} return r; }
 self.addEventListener('fetch', e => {
-  const q = e.request; if (q.method !== 'GET' || q.headers.has('range')) return;
+  const q = e.request; if (q.method !== 'GET') return; if (q.headers.has('range')) { const p = caminho(q.url); if (p?.endsWith('.mp4')) e.respondWith(pedaco(q, p).catch(() => fetch(q))); return; }
   if (FORA.test(q.url)) return e.respondWith(deFora(q.url).catch(() => fetch(q)));
   const p = caminho(q.url); if (p === null || p === 'lista.json' || p === 'sw.js') return;
   e.respondWith((async () => { const L = await leLista(q.mode === 'navigate'); return L?.[p] ? pega(p, L[p]) : fetch(q); })().catch(() => fetch(q)));
