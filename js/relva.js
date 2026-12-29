@@ -2,7 +2,7 @@
 // Todos os canteiros usam os mesmos tufos; a altura do chão e onde pode nascer vêm de um mapa pequeno que anda com ela
 import * as T from 'three';
 import { vento, matFolha, perfil, lerp, clamp } from './base.js';
-import { clareira } from './bando.js';
+import { clareira, queimados } from './bando.js';
 const N = 128, CEL = .5, L = 6; // mapa de 64 m, canteiro de 6 m
 let sm = 7; const al = () => (sm = (sm * 16807) % 2147483647) / 2147483647, en = (a, b) => a + (b - a) * al();
 // tufo: lâminas com dobra; cada uma tem raiz escura e ponta clara
@@ -10,10 +10,10 @@ function tufo(n, seg, larg, raio) { const p = [], no = [], c = [], ix = []; for 
 // planta de folha larga: cada folha tem nervura no meio e as duas metades dobradas
 export function folhuda(n, comp, larg, sobe = .5) { const p = [], no = [], c = [], ix = []; for (let i = 0; i < n; i++) { const a = i * 2.4 + en(-.3, .3), dx = Math.cos(a), dz = Math.sin(a), l = comp * en(.7, 1.15), w = larg * en(.8, 1.15), y0 = en(.05, sobe), inc = en(.35, .95), k = p.length / 3, e = en(.75, 1.2); const pt = (u, s, dob) => { const f = l * u, y = y0 + l * inc * u * (1 - u * .75) + dob; p.push(dx * (f + .03) - dz * s, y, dz * (f + .03) + dx * s); }; pt(0, 0, 0); pt(.42, -w, .035 * l); pt(.42, 0, 0); pt(.42, w, .035 * l); pt(1, 0, -.04 * l); for (const [s, v] of [[0, .45], [-1, .95], [0, .62], [1, 1.05], [0, 1.15]]) { no.push(dx * .3 - dz * s * .45, 1, dz * .3 + dx * s * .45); c.push(.105 * v * e, .215 * v * e, .055 * v * e); } ix.push(k, k + 2, k + 1, k, k + 3, k + 2, k + 1, k + 2, k + 4, k + 2, k + 3, k + 4); } return geo(p, no, c, ix); }
 function geo(p, n, c, ix) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(ix); return g; }
-const U = { tCp: { value: null }, cpR: { value: 20 }, cl1: { value: new T.Vector3(0, 0, 0) }, cl2: { value: new T.Vector3(0, 0, 0) } };
+const U = { tCp: { value: null }, cpR: { value: 20 }, cl1: { value: new T.Vector3(0, 0, 0) }, cl2: { value: new T.Vector3(0, 0, 0) }, qm9: { value: queimados } };
 export const matVerde = (amp, luz, amb) => vento(matFolha({ vertexColors: true, side: T.DoubleSide, roughness: .85, color: '#c3c8a4' }, amb), amp, 0, luz);
-function material(folha) { const m = matVerde(folha ? .05 : .13, .85, .72), v = m.onBeforeCompile, ch = m.customProgramCacheKey; m.onBeforeCompile = s => { v(s); Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('uniform float uT;', 'uniform float uT; uniform highp sampler2D tCp; uniform float cpR; uniform vec3 cl1,cl2;').replace('#include <project_vertex>', `{ vec4 q=texture2D(tCp,(wo.xz/${CEL.toFixed(2)}+.5)/${N}.); float dc=distance(wo.xz,cameraPosition.xz), e9=q.${folha ? 'b' : 'g'}*smoothstep(cpR,cpR*.78,dc)*smoothstep(.45,1.15,distance(wo.xyz+vec3(0.,q.r+.2,0.),cameraPosition));
-      if(cl1.z>0.) e9*=smoothstep(cl1.z*.8,cl1.z*1.1,distance(wo.xz,cl1.xy)); if(cl2.z>0.) e9*=smoothstep(cl2.z*.8,cl2.z*1.1,distance(wo.xz,cl2.xy)); e9*=step(.12,e9);
+function material(folha) { const m = matVerde(folha ? .05 : .13, .85, .72), v = m.onBeforeCompile, ch = m.customProgramCacheKey; m.onBeforeCompile = s => { v(s); Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('uniform float uT;', 'uniform float uT; uniform highp sampler2D tCp; uniform float cpR; uniform vec3 cl1,cl2,qm9[4];').replace('#include <project_vertex>', `{ vec4 q=texture2D(tCp,(wo.xz/${CEL.toFixed(2)}+.5)/${N}.); float dc=distance(wo.xz,cameraPosition.xz), e9=q.${folha ? 'b' : 'g'}*smoothstep(cpR,cpR*.78,dc)*smoothstep(.45,1.15,distance(wo.xyz+vec3(0.,q.r+.2,0.),cameraPosition));
+      if(cl1.z>0.) e9*=smoothstep(cl1.z*.8,cl1.z*1.1,distance(wo.xz,cl1.xy)); if(cl2.z>0.) e9*=smoothstep(cl2.z*.8,cl2.z*1.1,distance(wo.xz,cl2.xy)); for(int i=0;i<4;i++) if(qm9[i].z>0.) e9*=smoothstep(qm9[i].z*.8,qm9[i].z*1.1,distance(wo.xz,qm9[i].xy)); e9*=step(.12,e9);
       transformed*=e9; transformed.y+=(q.r-.03)/length(instanceMatrix[1].xyz); }
       #include <project_vertex>`); }; m.customProgramCacheKey = () => ch() + 'relva' + (folha ? 1 : 0); return m; }
 // alt(x, z) = altura do chão; dens(x, z) = [tamanho da grama 0..1.5, tamanho das folhas 0..1.5]

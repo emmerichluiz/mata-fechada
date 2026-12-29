@@ -3,6 +3,8 @@ import * as T from 'three';
 const TB = 16, todos = new Set(), F = new T.Vector3();
 // clareira temporária: na abertura, o capim não tapa a câmera
 export const clareira = { x: 0, z: 0, r: 0, x2: 0, z2: 0, r2: 0 };
+// onde uma explosão ou o fogo comeu o capim: x, z, raio
+export const queimados = Array.from({ length: 4 }, () => new T.Vector3(0, 0, 0)); let nQm = 0; export const queimaCapim = (x, z, r) => { const q = queimados[nQm++ % 4]; q.set(x, z, r); };
 // dentro do carro, o mato não atravessa a cabine
 export const cabine = { r2: .3 };
 export class Bando {
