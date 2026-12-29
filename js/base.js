@@ -77,7 +77,7 @@ export const ger = new T.LoadingManager();
 const IBL = new T.ImageBitmapLoader(ger); IBL.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 export const espera = [], perfil = { movel: false, aniso: 6 };
 // cada textura é carregada uma vez só; no celular usa versões menores e larga a cópia da memória depois de enviar à GPU
-const NOVAS = new Set('asfalto asfalto2 calcada praca tijoloa tijolob tijoloc bloco cimento pintura xadrez granilite pisovelho laminado'.split(' ')), cacheTex = new Map(), PEQ = new Set('madeira reboco ferrugem zinco telhado tronco tecido ladrilho'.split(' '));
+const NOVAS = new Set('asfalto asfalto2 calcada praca tijoloa tijolob tijoloc bloco cimento pintura xadrez granilite pisovelho laminado'.split(' ')), cacheTex = new Map(), PEQ = new Set('madeira reboco ferrugem zinco telhado tronco velha tecido ladrilho'.split(' '));
 export function tex(n, cor = true, rep = true) { const ch = n + cor + rep; if (cacheTex.has(ch)) return cacheTex.get(ch); let ok; espera.push(new Promise(r => ok = r)); const p = perfil.movel && (PEQ.has(n) || n.endsWith('_n')) && !NOVAS.has(n.split('_')[0]) ? 'tl/' : 't/';
   const t = new T.Texture(); IBL.load(p + n + '.webp', im => { t.image = im; t.needsUpdate = true; ok(); }, undefined, ok); t.userData.volta = () => IBL.loadAsync(p + n + '.webp'); t.flipY = false; t.onUpdate = () => larga(t); if (cor) t.colorSpace = T.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = perfil.aniso; cacheTex.set(ch, t); return t; }
 export function larga(t) { const im = t.source.data; if (im && im.close) { const w = im.width, h = im.height; t.userData.naPlaca = true; setTimeout(() => { im.close(); if (t.source.data === im) t.source.data = { width: w, height: h }; }, 0); } }
@@ -169,7 +169,7 @@ export function musgar(m, q = .5, ferrugem = 0, tinta = null) {
   };
   m.customProgramCacheKey = () => 'mg' + q + '_' + ferrugem; return m;
 }
-export const TAM = { tabua: 2.4, piso: 2.2, madeira: 1.6, papel: 2.5, reboco: 3, zinco: 2.4, telhado: 3.2, tronco: 1.4, tecido: .5, ladrilho: 2.2, casca: 2, ferrugem: 1.6, liso: 1, vidro: 1, escuro: 1, rust: 1.2 };
+export const TAM = { tabua: 2.4, piso: 2.2, madeira: 1.6, papel: 2.5, reboco: 3, zinco: 2.4, telhado: 3.2, tronco: 1.4, velha: 1.4, tecido: .5, ladrilho: 2.2, casca: 2, ferrugem: 1.6, liso: 1, vidro: 1, escuro: 1, rust: 1.2 };
 const cacheT = {};
 export function mat(n, o = {}) {
   const c = cacheT[n] ||= { map: tex(n), normalMap: tex(n + '_n', false), ...(perfil.movel || NOVAS.has(n) ? {} : { roughnessMap: tex(n + '_r', false) }) };
