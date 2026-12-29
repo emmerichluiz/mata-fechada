@@ -23,13 +23,13 @@ for (const k of ['physical', 'standard', 'lambert', 'basic', 'phong']) Object.as
 export function defPostes(n) { for (let i = 0; i < n; i++) { glob.pl.push(new T.Vector4(0, -99, 0, 0)); glob.pc.push(new T.Vector3(1, 1, 1)); } T.ShaderChunk.fog_pars_fragment = `uniform vec4 gPl[${n}]; uniform vec3 gPc[${n}];\n` + T.ShaderChunk.fog_pars_fragment;
   T.ShaderChunk.lights_fragment_end += `
 #if defined(STANDARD)
-{ vec3 pwp=cameraPosition-vViewPosition*mat3(viewMatrix), pwn=normal*mat3(viewMatrix), pwv=normalize(vViewPosition*mat3(viewMatrix)); float pa=max(material.roughness,.09); pa*=pa; for(int i=0;i<${n};i++){ if(gPl[i].w<.004) continue; vec3 pL=gPl[i].xyz-pwp; float pd=dot(pL,pL); if(pd>900.) continue; vec3 pl=pL*inversesqrt(pd); float at=gPl[i].w*(.30+.70*smoothstep(-.1,.5,pl.y))/(1.+pd*.085)*smoothstep(900.,250.,pd); float nl=dot(pwn,pl); 
+{ vec3 pwp=cameraPosition-vViewPosition*mat3(viewMatrix), pwn=normal*mat3(viewMatrix), pwv=normalize(vViewPosition*mat3(viewMatrix)); float pa=max(material.roughness,.09); pa*=pa; for(int i=0;i<${n};i++){ if(abs(gPl[i].w)<.004) continue; bool lo=gPl[i].w<0.; vec3 pL=gPl[i].xyz-pwp; float pd=dot(pL,pL); if(pd>900.) continue; vec3 pl=pL*inversesqrt(pd); float at=lo?-gPl[i].w/(1.+pd*.34)*smoothstep(50.,8.,pd):gPl[i].w*(.30+.70*smoothstep(-.1,.5,pl.y))/(1.+pd*.085)*smoothstep(900.,250.,pd); float nl=dot(pwn,pl); 
 #ifdef CORPO
  float nw=clamp(nl*.92+.08,0.,1.);
 #else
- float nw=clamp(nl*.8+.2,0.,1.);
+ float nw=lo?clamp(nl*.62+.38,0.,1.):clamp(nl*.8+.2,0.,1.);
 #endif
- reflectedLight.directDiffuse+=gPc[i]*at*nw*nw*1.5*cpD*material.diffuseColor; if(nl>0.){ vec3 ph=normalize(pl+pwv); float hn=max(dot(pwn,ph),0.), dd=hn*hn*(pa*pa-1.)+1.; reflectedLight.directSpecular+=gPc[i]*at*nl*min(pa*pa/(dd*dd),60.)*.10*cpS*(1.-.88*smoothstep(.62,.95,material.roughness)); } } }
+ reflectedLight.directDiffuse+=gPc[i]*at*nw*nw*1.5*cpD*material.diffuseColor; if(nl>0.){ vec3 ph=normalize(pl+pwv); float hn=max(dot(pwn,ph),0.), dd=hn*hn*(pa*pa-1.)+1.; reflectedLight.directSpecular+=gPc[i]*at*nl*min(pa*pa/(dd*dd),60.)*(lo?.022:.10)*cpS*(1.-.88*smoothstep(.62,.95,material.roughness)); } } }
 #endif
 `; }
 T.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG

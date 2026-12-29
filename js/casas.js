@@ -3,6 +3,7 @@ import * as T from 'three';
 import { Obra, mat, liso, musgar, luzAmb, rnd, rr, lerp, clamp, ruido, fbm, tex, vento, perfil } from './base.js';
 import { planos, matriz } from './terreno.js';
 import * as Mv from './moveis.js';
+import { lampiao as lampV, corrente } from './velho.js';
 const P = Math.PI, F1 = .45, PD = 2.75, F2 = F1 + PD + .2, TETO = F2 + PD;
 export const FONTES = {};
 let M;
@@ -14,7 +15,7 @@ export function materiais() { const D = T.DoubleSide; const base = {
     escuro: liso('#0c0c0b', { k: .3 }), ferro: liso('#3a3733', { rug: .55, metal: .5, k: .5 }), branco: musgar(liso('#8e8b80', { rug: .5, k: .55 }), 0, .72), tecido: mat('tecido', { cor: '#6b5a48', k: .75 }),
     livro_a: liso('#4a1f1a', { k: .75 }), livro_b: liso('#23303a', { k: .75 }), livro_c: liso('#3e3a22', { k: .75 }), livro_d: liso('#57492f', { k: .75 }), papelao: liso('#9a8a6c', { k: .75 }) };
   return M = base; }
-const tons = {};
+let CHL = null; const tons = {};
 export const tabuaTom = c => tons[c] ||= mat('tabua', { cor: c, musgo: .46, lado: T.FrontSide });
 
 export function criaCasa(ctx, o) {
@@ -139,11 +140,13 @@ export function criaCasa(ctx, o) {
   Mv.tapeteC(B, -3.0, F1 + .003, 1.55, 2.2, 1.5, o.x < 0 ? (o.z < -20 ? 2 : 0) : 1, P / 2); Mv.tapeteC(B, -2.35, F2 + .003, 1.0, 1.3, 1.9, o.x < 0 ? 1 : 0); Mv.potePl(B, .85, F1, 3.6, .19, .33, 'mv_barro', 1.05); Mv.potePl(B, -4.65, F1, 3.62, .15, .26, 'mv_louca', .8);
   { const jn = [['x', 4, -1, -4.2, -2.7, F1], ['x', 4, -1, 2.2, 3.8, F1], ['z', -5, 1, 2.5, 3.7, F1], ['x', 4, -1, -3.9, -2.4, F2], ['x', 4, -1, 1.9, 3.5, F2], ['z', 5, -1, 0, 1.5, F2], ['z', -5, 1, .2, 1.7, F2]]; jn.forEach(([ax, c, sg, a, b, y], i) => { if (o.fuga && i === 3 || i === 4 || i === 6) return; const m = (a + b) / 2, d = c + sg * .09, ry = ax === 'x' ? sg > 0 ? 0 : P : sg > 0 ? P / 2 : -P / 2; Mv.cortinaC(B, ax === 'x' ? m : d, y + 2.33, ax === 'x' ? d : m, ry, b - a, 1.62 - (i % 2) * .12, (i + (o.x > 0 ? 1 : 0)) % 2 ? 'mv_cortinaV' : 'mv_cortina', .45 + (i * 37 % 10) * .045, i * 3 + o.z); });
     const qd = (ax, c, sg, u, y, w, h, m) => { const ry = ax === 'x' ? sg > 0 ? 0 : P : sg > 0 ? P / 2 : -P / 2; B.em(ax === 'x' ? u : c + sg * .062, y, ax === 'x' ? c + sg * .062 : u, ry, B => Mv.quadroC(B, w, h, m)); }; qd('z', 1.2, -1, -.9, F1 + 1.55, .52, .68, 0); qd('z', 1.2, -1, -1.65, F1 + 1.66, .34, .44, 1); qd('x', -1.6, 1, -3.4, F2 + 1.5, .70, .50, 2); qd('z', .4, -1, 2.95, F2 + 1.6, .38, .50, 1); }
+  // lampiões acesos pendurados: a única luz da casa, fraca e só em volta deles
+  const L9 = { lampA: [] }; { const b = new Obra(); for (const [x, y, z] of [[-2.7, F1, 1.7], [2.9, F1, .3], [-2.5, F2, 1.3], [2.7, F2, 1.5]]) { lampV(b, x, y + 1.98, z, 1.15); corrente(b, x, y + 2.42, y + PD, z); L9.lampA.push([x, y + 2.12, z, 1.7]); } GI.add(b.monta({ ferro: mats.ferro, chamaL: CHL ||= Object.assign(new T.MeshStandardMaterial({ color: '#1a0e04', emissive: '#ffa53c', emissiveIntensity: 2.4 })) }, false)); }
   B.quebra = true; G.add(B.monta(mats));
   // hera nas paredes, crescendo do chão e pendendo do telhado
   { const g = new T.PlaneGeometry(1, 1), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setX(i, .5 + uv.getX(i) * .5); const L = [], q = new T.Object3D(); const faces = [['z', -5.13, -P / 2, -4, 4], ['z', 5.13, P / 2, -4, 4], ['x', -4.13, P, -5, 5], ['x', 4.13, 0, -5, 5]]; const jan = (ax, c, u, y) => { for (const b of So.boxes) if (b.vidro) { const i = ax === 'x' ? 0 : 2, j = 2 - i; if (Math.abs((b.a[j] + b.b[j]) / 2 - c) < .3 && u > b.a[i] - .3 && u < b.b[i] + .3 && y > b.a[1] - .3 && y < b.b[1] + .3) return true; } return false; }, vaoP = (ax, c, u, y) => ax === 'x' && c > 0 && u > -2.75 && u < .95 && y < 3.3;
     for (const [ax, c, ry, a, b] of faces) for (let i = 0; i < ctx.Q.hera; i++) { const u = rr(a, b), alt = lerp(.4, 7.4, Math.pow(fbm(u * .55 + c * 3 + o.x, c), 1.5) * o.hera), cima = rnd() < .16, y = cima ? TETO - rr(0, 1.1) * fbm(u + 40, c) * 2 : rr(-.1, 1) ** 1.25 * alt || .2; if (!cima && y > alt || vaoP(ax, c, u, y) || jan(ax, c, u, y) && rnd() < .94) continue; const s = rr(.55, 1.15); q.position.set(ax === 'x' ? u : c + Math.sign(c) * rr(.05, .17), Math.max(.1, y), ax === 'x' ? c + Math.sign(c) * rr(.05, .17) : u); q.rotation.set(rr(-.1, .1), ry + rr(-.1, .1), rnd() * 6.28, 'YXZ'); q.scale.setScalar(s); q.updateMatrix(); L.push(q.matrix.clone()); }
     for (let i = 0; i < 40; i++) { const s = rnd() < .5 ? 1 : -1, v = rnd() ** 1.6 * .5; q.position.set(rr(-5.3, 5.3), lerp(yb, yR, v) + .07, lerp(bz, 0, v) * s); q.rotation.set(-P / 2 + s * .62, 0, rnd() * 6.28, 'XYZ'); q.scale.setScalar(rr(.5, 1.1)); q.updateMatrix(); L.push(q.matrix.clone()); }
     const im = new T.InstancedMesh(g, ctx.mHera, L.length), cor = new T.Color(); L.forEach((k, i) => { im.setMatrixAt(i, k); im.setColorAt(i, cor.setHSL(rr(.2, .28), rr(.15, .4), rr(.5, .95))); }); im.castShadow = false; im.receiveShadow = true; im.computeBoundingSphere(); G.add(im); }
-  return { So, G, GI, F1, F2, folhas, paraLocal, paraMundo, coberto: (x, z) => { const [a, b] = paraLocal(x, z); return Math.abs(a) < 5.7 && Math.abs(b) < 4.9 || Math.abs(a) < 3.3 && b > 0 && b < 6.6; }, dentro: (x, z) => { const [a, b] = paraLocal(x, z); return Math.abs(a) < 5 && Math.abs(b) < 4; } };
+  return { So, G, GI, L9, F1, F2, folhas, paraLocal, paraMundo, coberto: (x, z) => { const [a, b] = paraLocal(x, z); return Math.abs(a) < 5.7 && Math.abs(b) < 4.9 || Math.abs(a) < 3.3 && b > 0 && b < 6.6; }, dentro: (x, z) => { const [a, b] = paraLocal(x, z); return Math.abs(a) < 5 && Math.abs(b) < 4; } };
 }
