@@ -9,7 +9,9 @@ export const rr = (a, b) => a + (b - a) * rnd();
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const suave = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+// o sorteio de cada ponto da malha fica anotado: o ruído pede os mesmos pontos milhões de vezes ao construir o cenário
+const hI = new Int32Array(65536).fill(0x7fffffff), hJ = new Int32Array(65536), hV = new Float64Array(65536);
+const h2 = (x, y) => { const k = (x & 1023) | (y & 63) << 10; if (hI[k] === x && hJ[k] === y) return hV[k]; const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; hI[k] = x; hJ[k] = y; return hV[k] = s - Math.floor(s); };
 export function ruido(x, y) { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
   return lerp(lerp(h2(i, j), h2(i + 1, j), u), lerp(h2(i, j + 1), h2(i + 1, j + 1), u), v); }
 export const fbm = (x, y) => ruido(x, y) * .55 + ruido(x * 2.1 + 9, y * 2.1) * .3 + ruido(x * 4.3, y * 4.3 + 5) * .15;
