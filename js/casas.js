@@ -67,7 +67,7 @@ export function criaCasa(ctx, o) {
   // escada
   const n = 14, X0 = -3.6, X1 = .95, dx = (X1 - X0) / n, dy = (F2 - F1) / n; for (let i = 0; i < n; i++) { const x = X0 + i * dx, y = F1 + (i + 1) * dy; B.caixa('madeira_e', x - .03, y - .04, -3.9, x + dx, y, -2.86); B.caixa('madeira_i', x, y - dy, -3.9, x + .02, y - .04, -2.86); }
   B.barra('madeira_e', [X0, F1 + .05, -2.85], [X1, F2 - .1, -2.85], .05, .3); B.barra('madeira_e', [X0 + .1, F1 + 1.05, -2.85], [X1, F2 + .82, -2.85], .07, .07); for (let i = 0; i < n; i += 1) { const x = X0 + (i + .5) * dx, y = F1 + (i + .8) * dy; B.caixa('madeira_e', x - .018, y, -2.87, x + .018, y + .9, -2.83); }
-  So.sup.push({ x0: X0, z0: -3.95, x1: X1, z1: -2.82, y: F1, y1: F2, eixo: 0 }); B.caixa({ pz: 'madeira_i', t: 'madeira_i' }, -1.2, F1, -2.95, 1.14, F1 + 1.35, -2.88); col(-1.2, F1, -3.9, 1.14, F1 + 1.35, -2.86, { baixo2: true }); for (let i = 4; i < n; i++) col(X0 + i * dx, F1, -3.9, X0 + (i + 1) * dx, F1 + (i) * dy - .1, -2.86); So.boxes = So.boxes.filter(b => !b.baixo2);
+  So.sup.push({ x0: X0, z0: -3.95, x1: X1, z1: -2.82, y: F1, y1: F2, eixo: 0 }); if (!o.banca) B.caixa({ pz: 'madeira_i', t: 'madeira_i' }, -1.2, F1, -2.95, 1.14, F1 + 1.35, -2.88); col(-1.2, F1, -3.9, 1.14, F1 + 1.35, -2.86, { baixo2: true }); for (let i = 4; i < n; i++) col(X0 + i * dx, F1, -3.9, X0 + (i + 1) * dx, F1 + (i) * dy - .1, -2.86); So.boxes = So.boxes.filter(b => !b.baixo2);
   for (let i = 0; i < n; i++) col(X0 + i * dx, F1 + i * dy + .35, -2.87, X0 + (i + 1) * dx, F1 + i * dy + 1, -2.83, { baixo: true });
   for (const y of [.5, .95]) B.caixa('madeira_e', -3.3, F2 + y - .035, -2.79, .4, F2 + y + .035, -2.72); for (let x = -3.2; x < .4; x += .24) B.caixa('madeira_e', x - .018, F2, -2.775, x + .018, F2 + .95, -2.735); col(-3.3, F2, -2.8, .4, F2 + 1, -2.72, { baixo: true }); B.caixa('madeira_e', -3.36, F2 + .92, -4, -3.3, F2 + .99, -2.75); col(-3.38, F2, -4, -3.3, F2 + 1, -2.75, { baixo: true });
   for (let x = -3.9; x < -3.8; x += .3) B.caixa('madeira_e', -3.35, F2, -3.4, -3.31, F2 + .95, -3.36);
@@ -91,6 +91,7 @@ export function criaCasa(ctx, o) {
   const leva = (n, x, y, z, ry, nome, e = {}) => { const m = poe(n, x, y, z, ry, { ...e, col: null }); ctx.moveis.push({ obj: m, y, r: e.r || .27, peso: e.peso || 1 }); return m; };
   const item = (n, x, y, z, ry, id, e = {}) => { let m; if (typeof n === 'string') m = poe(n, x, y, z, ry, e); else { m = n; m.visible = true; m.position.set(x, y, z); G.add(m); } if (e.so) m.traverse(q => { if (q.isMesh && !q.name.includes(e.so) && !q.parent?.name.includes(e.so)) q.visible = false; }); add(x, y + .06, z, { nome: ctx.itens[id].nome, acao: () => ctx.rotulo(id), some: true, usa: it => { if (!ctx.podeP(id)) return; m.visible = false; it.morto = true; ctx.ganha(id); } }); };
 
+  if (o.banca) { const obj = ctx.montaBancada({ G: GI, F1, props, col }); ctx.regBancada({ paraMundo, F1, obj }); add(.08, F1 + 1.0, -2.70, { nome: 'Bancada de armas', acao: () => 'Usar bancada', r: 2.3, usa: () => ctx.usaBancada() }); }
   // portas
   porta(-1.4, F1, 4, 1, 2.08, .05, 0, 1.9, dPorta, 'Porta da frente', { solida: true, aberta: o.portaAberta ? .85 : 0, my: 1 });
   porta(1.2, F1, 1.2, 1, 2.08, .05, P / 2, -1.7, dPorta, 'Porta da cozinha', { solida: true, aberta: 1, my: 1 });
