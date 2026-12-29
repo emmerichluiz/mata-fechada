@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { devolve } from './maos.js';
-import { mat, liso, lerp, ruido, luzAmb, clamp, corpoLuz } from './base.js';
+import { mat, liso, lerp, ruido, luzAmb, clamp, corpoLuz, molhaRoupa } from './base.js';
 // junta as partes do corpo que usam o mesmo material: menos chamadas de desenho
 // os sobreviventes vieram com a textura de cabeça para baixo
 export function viraUV(raiz) { const f = new Set(); raiz.traverse(o => { const u = o.isSkinnedMesh && o.geometry.attributes.uv; if (!u || f.has(u.data || u)) return; f.add(u.data || u); for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); u.needsUpdate = true; }); return raiz; }
@@ -44,6 +44,8 @@ export function criaHeroi(gltf, anims, cena, op = {}) {
   const mix = new T.AnimationMixer(m), ac = {}; for (const c of anims.animations) { for (const t of c.tracks) if (/Bip01\.position$/.test(t.name)) { const v = t.values, n = v.length / 3, d = [0, 1, 2].map(i => v[(n - 1) * 3 + i] - v[i]); for (let k = 0; k < n; k++) for (let i = 0; i < 3; i++) if (Math.abs(d[i]) > .25) v[k * 3 + i] -= d[i] * k / (n - 1); } const a = ac[c.name] = mix.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'idle' ? 1 : 0); }
   const pesos = { idle: 1 }, luz = { v: 1 }; const mao = ossos.Bip01_R_Hand;
   const some = [capuz, gola, mo]; m.traverse(o => { if (o.isMesh && /head|hair/i.test(o.material.name)) some.push(o); });
+  // tecido que encharca na chuva: roupa do corpo, touca, mochila e alças; o rosto fica de fora
+  { const c9 = new T.Box3(), v9 = new T.Vector3(); m.traverse(o => { if (o.isSkinnedMesh) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); c9.union(o.geometry.boundingBox); } }); c9.getSize(v9); const ex = v9.z > v9.y ? 'xzy' : 'xyz', es = (1.8 / Math.max(v9.y, v9.z)).toFixed(5), pele = new Set(); m.traverse(o => { if (o.isSkinnedMesh) pele.add(o.material); }); for (const k of mats) if (!/head|hair|opacity/i.test(k.name)) molhaRoupa(k, pele.has(k) ? `position.${ex}*${es}` : 'position*1.'); }
   return { capuz(v) { capuz.visible = gola.visible = v; recolhe(v); }, cabeca(v) { for (const q of some) q.visible = v; }, mexidos: [], mochila: mo, raiz, ossos, mao, mats, mix, passo: 0,
     atualiza(dt, vel, modo) { devolve(this.mexidos); const al = {}; if (modo === 'senta') al.sit = 1; else if (modo === 'joelho') al.crouch = 1; else if (vel < .08) al.idle = 1; else if (vel < 2.2) { const k = clamp(vel / .9, 0, 1); al.idle = 1 - k; al['walk-fast'] = k; } else { const k = clamp((vel - 2.2) / 1.4, 0, 1); al['walk-fast'] = 1 - k; al['run-fast'] = k; }
       for (const k in ac) { pesos[k] = lerp(pesos[k] || 0, al[k] || 0, 1 - Math.exp(-dt * 9)); ac[k].setEffectiveWeight(pesos[k]); } const f = 1 - clamp((vel - 2.2) / 1.4, 0, 1); const d1 = ac['walk-fast'].getClip().duration, d2 = ac['run-fast'].getClip().duration; const c1 = Math.max(.4, vel / 1.53) / d1, c2 = Math.max(.55, vel / 5.379) / d2, c = lerp(c2, c1, f); ac['walk-fast'].setEffectiveTimeScale(c * d1); ac['run-fast'].setEffectiveTimeScale(c * d2); if (pesos['walk-fast'] > .02 && pesos['run-fast'] > .02) ac['run-fast'].time = ac['walk-fast'].time / d1 * d2; mix.update(dt); this.passo += dt * c * 2; },

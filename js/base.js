@@ -17,8 +17,8 @@ export function ruido(x, y) { const i = Math.floor(x), j = Math.floor(y); let u 
 export const fbm = (x, y) => ruido(x, y) * .55 + ruido(x * 2.1 + 9, y * 2.1) * .3 + ruido(x * 4.3, y * 4.3 + 5) * .15;
 
 // valores globais lidos por todos os materiais (objetos simples não são copiados pelo three, então mudar aqui muda tudo)
-export const glob = { sol: { x: SOL.x, y: SOL.y, z: SOL.z }, luz: { x: 0, y: 1, z: 0, w: 0 }, brilho: { x: .67, y: .52, z: .31 }, amb: { x: 1, y: 1, z: 1 }, nev: { x: 0, y: 0, z: 0, w: 0 }, pl: [], pc: [] }; // luz: chuva, força do sol, molhado, poças
-for (const k of ['physical', 'standard', 'lambert', 'basic', 'phong']) Object.assign(T.ShaderLib[k].uniforms, { gSol: { value: glob.sol }, gLuz: { value: glob.luz }, gBri: { value: glob.brilho }, gAmb: { value: glob.amb }, gNev: { value: glob.nev }, gPl: { value: glob.pl }, gPc: { value: glob.pc } });
+export const glob = { sol: { x: SOL.x, y: SOL.y, z: SOL.z }, luz: { x: 0, y: 1, z: 0, w: 0 }, brilho: { x: .67, y: .52, z: .31 }, amb: { x: 1, y: 1, z: 1 }, nev: { x: 0, y: 0, z: 0, w: 0 }, pl: [], pc: [], mol: { x: 0, y: 0, z: 0 } }; // luz: chuva, força do sol, molhado, poças
+for (const k of ['physical', 'standard', 'lambert', 'basic', 'phong']) Object.assign(T.ShaderLib[k].uniforms, { gSol: { value: glob.sol }, gLuz: { value: glob.luz }, gBri: { value: glob.brilho }, gAmb: { value: glob.amb }, gNev: { value: glob.nev }, gPl: { value: glob.pl }, gPc: { value: glob.pc }, gMol: { value: glob.mol } });
 // luzes de rua sem custo de sombra: as n mais próximas iluminam tudo, com brilho no molhado
 export function defPostes(n) { for (let i = 0; i < n; i++) { glob.pl.push(new T.Vector4(0, -99, 0, 0)); glob.pc.push(new T.Vector3(1, 1, 1)); } T.ShaderChunk.fog_pars_fragment = `uniform vec4 gPl[${n}]; uniform vec3 gPc[${n}];\n` + T.ShaderChunk.fog_pars_fragment;
   T.ShaderChunk.lights_fragment_end += `
@@ -54,7 +54,14 @@ float cpD=1., cpS=1.;
 #if defined(CORPO) && defined(STANDARD)
 { // tecido: quanto a dobra desvia da superfície lisa, mais funda e escura ela é
  float db=smoothstep(.45,.95,dot(normal,nonPerturbedNormal));  float dt2=mix(.30,1.15,db);
- float hc=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.5+.5; reflectedLight.indirectDiffuse*=dt2*(.55+.75*hc*hc); reflectedLight.directDiffuse*=mix(.45,1.06,db); reflectedLight.directSpecular*=.10*db; reflectedLight.indirectSpecular*=.14*db; cpD=mix(.40,1.15,db); cpS=.05*db; }
+ float hc=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.5+.5; reflectedLight.indirectDiffuse*=dt2*(.55+.75*hc*hc); reflectedLight.directDiffuse*=mix(.45,1.06,db); reflectedLight.directSpecular*=.10*db; reflectedLight.indirectSpecular*=.14*db; cpD=mix(.40,1.15,db); cpS=.05*db;
+#ifdef MOLHA
+ reflectedLight.directSpecular*=1.+wM*13.; reflectedLight.indirectSpecular*=1.+wM*5.; cpS=mix(cpS,.9*db,wM);
+#ifdef USE_FOG
+ { float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.), fr=.05+.95*pow(1.-nv,3.5); reflectedLight.indirectSpecular+=fogColor*gAmb*fr*smoothstep(.25,.95,hc)*db*wM*.42; }
+#endif
+#endif
+ }
 #endif
 `; T.ShaderChunk.lights_fragment_end += '\n{ float hy=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.5+.5; vec3 hem=mix(vec3(.60,.53,.44),vec3(1.14,1.18,1.26),hy); reflectedLight.indirectDiffuse*=gAmb*hem; reflectedLight.indirectSpecular*=gAmb; }\n';
 
@@ -92,6 +99,39 @@ T.ShaderChunk.normal_fragment_maps += `
  vec3 px=dFdx(-vViewPosition), py=dFdy(-vViewPosition), r1=cross(py,normal), r2=cross(normal,px); float de=dot(px,r1); vec3 gr=sign(de)*(dFdx(fh)*r1+dFdy(fh)*r2); normal=normalize(abs(de)*normal-gr*.0016*ff); } }
 #endif
 `;
+// roupa molhada: o tecido encharca em manchas a partir dos ombros, escurece, ganha brilho úmido, gotinhas presas e filetes escorrendo
+T.ShaderChunk.common += `
+#ifdef MOLHA
+varying vec3 vPb;
+#endif
+`;
+T.ShaderChunk.begin_vertex += `
+#ifdef MOLHA
+vPb = MOLHA;
+#endif
+`;
+T.ShaderChunk.lights_physical_pars_fragment += `
+#ifdef MOLHA
+uniform vec3 gMol; float h9(vec2 p){ p=fract(p*vec2(.1031,.1130)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+float n9(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h9(i),h9(i+vec2(1.,0.)),f.x),mix(h9(i+vec2(0.,1.)),h9(i+vec2(1.,1.)),f.x),f.y); }
+float fo9(vec2 l){ vec2 pl=vec2(l.x*7.+n9(l*5.)*2.4,l.y*16.+n9(l*8.+3.)*3.2); float a=1.-abs(2.*n9(pl)-1.), b=1.-abs(2.*n9(pl.yx*1.9+7.)-1.); return max(a*a*a,b*b*b*b*.7); }
+#endif
+`;
+T.ShaderChunk.normal_fragment_maps += `
+#ifdef MOLHA
+float wM=0.;
+if(gMol.x>.01){ vec3 q=vPb; float md=length(vViewPosition), pt=smoothstep(7.,2.2,md); vec2 lado=vec2(q.x+q.z*.83,q.y); float ma=n9(lado*9.)*.6+n9(lado*27.)*.4;
+ wM=smoothstep(ma*.75,ma*.75+.45,gMol.x*1.35);
+ float hw=0.; if(pt>.01){ float cx=lado.x*46.+sin(q.y*23.)*.35+sin(q.y*61.)*.12, id=floor(cx), r=h9(vec2(id,3.7)), fx=abs(fract(cx)-.5); float ve=.10+.22*r, fy=fract(q.y*1.7+gMol.y*ve+r*7.3), tr=smoothstep(.0,.03,fy)*smoothstep(.55,.05,fy); hw=step(.52,r)*smoothstep(.24,.04,fx)*tr;
+  vec2 g=lado*150.; vec2 gi=floor(g); float hr=h9(gi+floor(gMol.y*.35+h9(gi)*4.)); vec2 gf=fract(g)-.5-(vec2(h9(gi+7.),h9(gi+13.))-.5)*.5; hw=max(hw,step(.88,hr)*smoothstep(.24,.02,length(gf))*.55); hw*=pt*wM; }
+ // pano encharcado gruda e franze: vincos finos que somem conforme seca
+ float vi=0., vx=0., vy=0.; if(pt>.01){ vi=fo9(lado); vx=fo9(lado+dFdx(lado))-vi; vy=fo9(lado+dFdy(lado))-vi; float fk=pt*wM; vi*=fk; vx*=fk; vy*=fk; diffuseColor.rgb*=1.-.30*fk+vi*.55; }
+ float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11)); diffuseColor.rgb=max(vec3(0.),mix(vec3(lu),diffuseColor.rgb,1.+.22*wM))*mix(1.,.50,wM); diffuseColor.rgb*=1.+hw*.9;
+ roughnessFactor=mix(roughnessFactor,.34+.22*ma,wM); roughnessFactor=mix(roughnessFactor,.12,hw);
+ if(pt>.01){ vec3 px=dFdx(-vViewPosition), py=dFdy(-vViewPosition), r1=cross(py,normal), r2=cross(normal,px); float de=dot(px,r1); vec3 gr=sign(de)*(dFdx(hw)*r1+dFdy(hw)*r2); vec3 g2=sign(de)*(vx*r1+vy*r2); normal=normalize(abs(de)*normal-gr*.0009-g2*.0034); }
+ wM=clamp(wM*(.35+.45*ma)+hw*.7,0.,1.); }
+#endif
+`;
 // gente e zumbi: luz que vem de trás não vaza pelas dobras da malha
 T.ShaderChunk.lights_fragment_begin = T.ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct( directLight,', 'CORPOLUZ RE_Direct( directLight,');
 T.ShaderChunk.lights_physical_pars_fragment += `
@@ -102,6 +142,7 @@ T.ShaderChunk.lights_physical_pars_fragment += `
 #endif
 `;
 T.ShaderChunk.lights_phong_pars_fragment += '\n#define CORPOLUZ\n'; T.ShaderChunk.lights_lambert_pars_fragment += '\n#define CORPOLUZ\n'; T.ShaderChunk.lights_toon_pars_fragment += '\n#define CORPOLUZ\n';
+export const molhaRoupa = (m, eixo) => { (m.defines ||= {}).MOLHA = eixo; m.needsUpdate = true; return m; };
 export const corpoLuz = m => { (m.defines ||= {}).CORPO = ''; delete m.defines.FINO; m.needsUpdate = true; return m; };
 export function luzAmb(m, k = 1) { m.envMapIntensity = k; m.userData.k = k; amb.lista.push(m); if (amb.env) m.envMap = amb.env; return m; }
 
