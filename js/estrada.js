@@ -1,8 +1,8 @@
-// Estrada de terra de 5 km: curva, morros, valas, poças nos trilhos dos pneus e mata dos dois lados, montada em pedaços
+// Estrada de terra de 2 km: curva, morros, valas, poças nos trilhos dos pneus e mata dos dois lados, montada em pedaços
 import * as T from 'three';
 import { rr, rnd, lerp, clamp, suave, ruido, fbm, perfil } from './base.js';
 import { matChao, matriz, criaBandos, corMato, plantas } from './terreno.js';
-export const FIM = 14, PASSO = 4, N = 1300, CH = 32; // a estrada termina em (0, 14), virada para -z, na entrada da cidade
+export const FIM = 14, PASSO = 4, N = 640, CH = 32; // a estrada termina em (0, 14), virada para -z, na entrada da cidade
 const X = new Float32Array(N + 1), Z = new Float32Array(N + 1), A = new Float32Array(N + 1);
 { let x = 0, z = FIM; for (let i = 0; i <= N; i++) { const s = i * PASSO, k = suave(130, 330, s); A[i] = k * (.50 * Math.sin(s * .0105) + .38 * Math.sin(s * .0231 + 1.1) + .16 * Math.sin(s * .047 + .4)); X[i] = x; Z[i] = z; x += Math.sin(A[i]) * PASSO; z += Math.cos(A[i]) * PASSO; } }
 // z sempre cresce ao longo da estrada: acha o trecho por busca binária. s = metros até a cidade
