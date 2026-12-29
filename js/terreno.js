@@ -11,9 +11,9 @@ export const caminho = z => 1.6 * Math.sin(z * .07) + .8 * Math.sin(z * .17 + 1)
 export const estradaZ = x => -76 + 2.6 * Math.sin(x * .045 + .4) + 1.2 * Math.sin(x * .11);
 // distância até o meio da trilha ou da estrada de terra (a estrada é 1,6 m mais larga de cada lado)
 export const ce = (x, z) => Math.min(z > -76 ? Math.abs(x - caminho(z)) : 99, z < -60 ? Math.max(0, Math.abs(z - estradaZ(x)) - 1.6) : 99);
-export const limite = (x, z) => { const a = Math.hypot(x, z + 8) - 50, u = Math.abs(x - 7) - 55, v = Math.abs(z + 85) - 32; return Math.min(a, Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(0, Math.max(u, v))); };
+export const limite = (x, z) => { if (x > 330) return Math.max(Math.abs(x - 400) - 14.5, Math.abs(z - 400) - 10.5); const a = Math.hypot(x, z + 8) - 50, u = Math.abs(x - 7) - 55, v = Math.abs(z + 85) - 32; return Math.min(a, Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(0, Math.max(u, v))); };
 export const planos = []; // {x,z,r} áreas niveladas
-export function altura(x, z) { if (mundo.altura) return mundo.altura(x, z); let h = (fbm(x * .055 + 20, z * .055) - .5) * 2.6 + (ruido(x * .4, z * .4) - .5) * .18; const c = ce(x, z); let k = suave(1.5, 9, c);
+export function altura(x, z) { if (x > 330 && mundo.zona === 1) return .5; if (mundo.altura) return mundo.altura(x, z); let h = (fbm(x * .055 + 20, z * .055) - .5) * 2.6 + (ruido(x * .4, z * .4) - .5) * .18; const c = ce(x, z); let k = suave(1.5, 9, c);
   for (const p of planos) k = Math.min(k, suave(p.r, p.r + 6, Math.hypot(x - p.x, z - p.z))); const li = limite(x, z); return h * k - .05 * (1 - k) + suave(0, 24, li) * 3.2 + (1 - suave(0, 1.7, c)) * -.05 + (ruido(x * 1.1, z * 1.1) - .5) * .05; }
 export function livre(x, z, m = 0) { if (mundo.livre) return mundo.livre(x, z, m); for (const p of planos) if (p.ex && p.ex(x, z, m)) return false; return true; }
 export const espelho = { uNv: { value: 0 }, tE: { value: null }, tN: { value: null }, tP: { value: null }, vp: { value: new T.Matrix4() }, tRf: { value: null }, vpR: { value: new T.Matrix4() }, hR: { value: 0 }, kR: { value: 0 }, tPg: { value: null }, cPg: { value: new T.Vector3(0, 0, 0) } };
@@ -99,4 +99,4 @@ export function criaFloresta(cena, solidos, Q) {
   return B;
 }
 // onde nasce a relva na mata: tudo que não é trilha, casa ou carro; mais baixa na beira da trilha
-export const relvaMata = (x, z) => { if (limite(x, z) > 7) return [0, 0]; const cd = ce(x, z), b = 1.25 + ruido(x, z) * 1.1; if (cd < b || !livre(x, z, .28)) return [0, 0]; const f = fbm(x * .22 + 7, z * .22), g = suave(0, 1.6, cd - b); return [lerp(.45, 1, g) * lerp(.72, 1.42, f), f > .40 ? lerp(.4, 1.15, g) * lerp(.7, 1.3, ruido(x * .9 + 4, z * .9)) : 0]; };
+export const relvaMata = (x, z) => { if (x > 330) return [0, 0]; if (limite(x, z) > 7) return [0, 0]; const cd = ce(x, z), b = 1.25 + ruido(x, z) * 1.1; if (cd < b || !livre(x, z, .28)) return [0, 0]; const f = fbm(x * .22 + 7, z * .22), g = suave(0, 1.6, cd - b); return [lerp(.45, 1, g) * lerp(.72, 1.42, f), f > .40 ? lerp(.4, 1.15, g) * lerp(.7, 1.3, ruido(x * .9 + 4, z * .9)) : 0]; };

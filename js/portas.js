@@ -1,0 +1,30 @@
+// Portas de verdade: abrem sempre para dentro. De fora ela segura a maçaneta e empurra; de dentro ela gira o trinco, recua e traz a folha, sem a porta atravessar o corpo
+import * as T from 'three';
+import { lerp, clamp, suave } from './base.js';
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), CIMA = V(0, 1, 0);
+export function criaPortas(X) {
+  const P = { on: null };
+  // medidas no mundo: dobradiça, direção da folha fechada (U) e lado para onde ela abre (N)
+  const mede = q => { const g = q.g, r = g.rotation.y; g.rotation.y = q.ry; g.updateWorldMatrix(true, false); const h = g.localToWorld(V()), u = g.localToWorld(V(q.w, 0, 0)).sub(h).setY(0).normalize(); g.rotation.y = q.ry + q.ang() * .2; g.updateWorldMatrix(true, false); const n = g.localToWorld(V(q.w, 0, 0)).sub(h).setY(0); n.addScaledVector(u, -n.dot(u)).normalize(); g.rotation.y = r; g.updateWorldMatrix(true, true); return { h, u, n }; };
+  // onde está a maçaneta agora (do lado pedido) e quanto a folha já abriu, em radianos
+  const mac = (q, lado) => { const s = q.g.localToWorld(V(q.w - .10, q.my, 0)), m = P.on.m, a = Math.abs(q.g.rotation.y - q.ry), nn = V().copy(m.u).multiplyScalar(-Math.sin(a)).addScaledVector(m.n, Math.cos(a)); return { p: s.addScaledVector(nn, lado * .075), a, nn, u: V().copy(m.u).multiplyScalar(Math.cos(a)).addScaledVector(m.n, Math.sin(a)) }; };
+  P.comeca = (a, feito) => { const E = X.E, q = a.porta; if (P.on) return false; P.on = { q }; const m = P.on.m = mede(q), d = V(E.x, 0, E.z).sub(V().copy(m.h).setY(0)), dn = d.dot(m.n), ab = q.aberta(), w = q.w; if (Math.abs(dn) > 2.2 || d.dot(m.u) < -.9 || d.dot(m.u) > w + 1.4) { P.on = null; return false; }
+    const tipo = ab ? dn > 0 ? 'fechaD' : 'fechaF' : dn > 0 ? 'puxa' : 'empurra', c = w * .85, R = w + .34;
+    const K = { empurra: { pt: [[w * .74, -.50], [w * .74, -.50], [w * .70, -.24]], tp: [0, .26, .95], usa: .36, tr: .22, fim: .80, dur: .72 }, puxa: { pt: [[w * .90, .50], [w * .90, .50], [c, Math.sqrt(R * R - c * c) + .02]], tp: [0, .30, .92], usa: .50, tr: .30, fim: 1.22, dur: .92 }, fechaD: { pt: [[w * .42, w + .34], [w * .42, w + .34], [w * .80, .58]], tp: [0, .28, 1.12], usa: .26, tr: 9, fim: 1.10, dur: .80 }, fechaF: { pt: [[w * .72, -.32], [w * .72, -.32], [w * .74, -.56]], tp: [0, .24, .90], usa: .18, tr: 9, fim: .95, dur: .78 } }[tipo];
+    const no = p => [m.h.x + m.u.x * p[0] + m.n.x * p[1], m.h.z + m.u.z * p[0] + m.n.z * p[1]]; Object.assign(P.on, K, { tipo, t: 0, a, feito, de: [E.x, E.z], no, lado: dn > 0 ? 1 : -1, w: 0, dir0: E.dir, solta: 0, ocup: !!E.mao }); K.usaF = false; E.vel = 0; return true; };
+  P.para = () => { P.on = null; };
+  // a cada quadro: anda até o ponto certo, some com o controle por um instante e devolve a pose
+  P.passo = dt => { const o = P.on, E = X.E; if (!o) return null; o.t += dt; const { q, m, t } = { q: o.q, m: o.m, t: o.t }; if (!o.g1 && t > o.tr) { o.g1 = 1; X.som('porta_trinco', .55); } if (!o.us && t > o.usa) { o.us = 1; q.dur = o.dur; o.feito(); q.dur = 0; }
+    const A = o.no(o.pt[1]), B = o.no(o.pt[2]), k1 = suave(0, o.tp[1], t), k2 = suave(o.tp[1] + (o.tipo === 'puxa' ? .13 : .1), o.tp[2], t); let x = lerp(lerp(o.de[0], A[0], k1), B[0], k2), z = lerp(lerp(o.de[1], A[1], k1), B[1], k2);
+    const h = mac(q, o.lado), dx = x - m.h.x, dz = z - m.h.z;
+    // segurança: a folha nunca entra no corpo
+    { const l = clamp(dx * h.u.x + dz * h.u.z, 0, q.w), px = m.h.x + h.u.x * l, pz = m.h.z + h.u.z * l, d = Math.hypot(x - px, z - pz); if (o.us && d < .27) { const s = Math.sign((x - px) * h.nn.x + (z - pz) * h.nn.z) || o.lado, f = .27 - d; x += h.nn.x * s * f; z += h.nn.z * s * f; } }
+    const vv = Math.hypot(x - (o.px ?? x), z - (o.pz ?? z)) / Math.max(dt, .004); o.px = x; o.pz = z; E.x = x; E.z = z; E.vel = dt ? Math.min(1.25, vv) : 0; const al = Math.atan2(h.p.x - x, h.p.z - z), ref = Math.atan2(-m.n.x * o.lado, -m.n.z * o.lado); let df = al - ref; df = Math.atan2(Math.sin(df), Math.cos(df)); const alvo = ref + clamp(df, -.9, .9); let d = alvo - E.dir; d = Math.atan2(Math.sin(d), Math.cos(d)); E.dir += d * (1 - Math.exp(-dt * 11));
+    const om = V(x, E.y + 1.33, z), dist = om.distanceTo(h.p), pega = o.tipo === 'empurra' ? 1 - suave(.75, 1.15, h.a) : o.tipo === 'puxa' ? 1 - suave(1.05, 1.35, h.a) : t > .1 ? 1 : 0, quer = t > o.fim ? 0 : pega * (1 - suave(.80, 1.05, dist)); o.w = lerp(o.w, quer, 1 - Math.exp(-dt * (quer > o.w ? 13 : 9)));
+    if (t > o.fim + .22) { P.on = null; E.vel = 0; return null; } if (t > o.fim) P.livre = true; else P.livre = false;
+    const F = V(Math.sin(E.dir), 0, Math.cos(E.dir)), D = V(-Math.cos(E.dir), 0, Math.sin(E.dir)), palma = o.tipo === 'empurra' && h.a > .5, p = h.p.clone(); if (palma) p.addScaledVector(h.u, -.10); p.y += palma ? .16 : -.02; const dir = V().copy(p).sub(om).normalize(); if (palma) dir.setY(.55).normalize(); else dir.addScaledVector(h.u, .25).normalize();
+    // braço livre: o esquerdo quando há algo na mão direita
+    const s = o.ocup ? 'L' : 'R', forca = o.tipo === 'puxa' || o.tipo === 'fechaF' ? -1 : 1, ff = Math.sin(clamp((t - o.usa) / .6, 0, 1) * Math.PI) * (o.us ? 1 : 0), r = { suave: 16, torso: { x: forca * .13 * ff + .05 * k1, y: (s === 'R' ? 1 : -1) * (.16 * o.w - forca * .10 * ff), r: 0 } }; r[s] = { p, d: dir, w: o.w, id: s === 'R' ? E.mao : null }; return r; };
+  // em que ela está pisando: madeira, escada de madeira, pedra ou lama
+  let ya = 0; P.piso = (zona, altura, casa, molhado, terreno) => { const E = X.E, dy = Math.abs(E.y - ya); ya = E.y; if (casa || E.y > altura + .15) { const pi = casa?.o ? (E.y > casa.F1 + casa.PA * .5 && casa.o.piso2 || casa.o.piso || '') : 'madeira', es = casa?.o ? casa.esc?.mat || '' : 'madeira', deg = casa && dy > .10 && E.y > casa.F1 - .2, m = deg ? es : pi; if (casa && !casa.o && E.y < casa.F1 - .2) return 'p_ped'; return /mad|lamin|parq|piso$|tabua/.test(m) ? deg ? 'p_esc' : 'p_mad' : 'p_ped'; } return terreno === 'pedra' ? 'p_ped' : terreno === 'mato' && molhado < .35 ? null : 'p_lama'; };
+  return P; }
