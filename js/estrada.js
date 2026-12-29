@@ -1,7 +1,7 @@
 // Estrada de terra de 2 km: curva, morros, valas, poças nos trilhos dos pneus e mata dos dois lados, montada em pedaços
 import * as T from 'three';
 import { rr, rnd, lerp, clamp, suave, ruido, fbm, perfil } from './base.js';
-import { matChao, matriz, criaBandos, corMato, plantas } from './terreno.js';
+import { matChao, matriz, criaBandos, corMato, plantas, sorteP } from './terreno.js';
 export const FIM = 14, PASSO = 4, N = 640, CH = 32; // a estrada termina em (0, 14), virada para -z, na entrada da cidade
 const X = new Float32Array(N + 1), Z = new Float32Array(N + 1), A = new Float32Array(N + 1);
 { let x = 0, z = FIM; for (let i = 0; i <= N; i++) { const s = i * PASSO, k = suave(130, 330, s); A[i] = k * (.50 * Math.sin(s * .0105) + .38 * Math.sin(s * .0231 + 1.1) + .16 * Math.sin(s * .047 + .4)); X[i] = x; Z[i] = z; x += Math.sin(A[i]) * PASSO; z += Math.cos(A[i]) * PASSO; } }
@@ -21,6 +21,7 @@ export function criaEstrada(grupo, Q, solto = false) {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(no, 3)); g.setAttribute('uv', new T.BufferAttribute(pi.map((v, k) => v * .3), 2)); g.setAttribute('pis', new T.BufferAttribute(pi, 2)); g.setIndex(ix); g.computeBoundingSphere(); const q = new T.Mesh(g, m); q.receiveShadow = true; q.userData.chao = 1; grupo.add(q); return q; };
   const planta = i => { const k = 'p' + i, em = (l0, l1) => { const z = FIM + (i + rnd()) * CH, l = lerp(l0, l1, rnd()) * (rnd() < .5 ? -1 : 1), t = trecho(z), x = t.x + l / Math.cos(t.a); return [x, alturaE(x, z), z]; }, mv = perfil.movel;
     for (let n = mv ? 44 : 78; n--;) { const [x, y, z] = em(6.4, 30 - 12 * rnd()); B.pin[rnd() * 4 | 0].add(matriz(x, y, z, rnd() * 6.28, rr(.75, 1.15), rr(-.03, .03), rr(-.03, .03)), 0, k); } for (let n = mv ? 8 : 12; n--;) { const [x, y, z] = em(5.6, 14); B.fol[rnd() * 2 | 0].add(matriz(x, y, z, rnd() * 6.28, rr(.8, 1.2)), 0, k); }
+    { const q = sorteP(i * 7919 + 13), po = (B9, l0, l1, s) => { const z = FIM + (i + q()) * CH, l = lerp(l0, l1, q()) * (q() < .5 ? -1 : 1), t = trecho(z), x = t.x + l / Math.cos(t.a); B9.add(matriz(x, alturaE(x, z), z, q() * 6.28, s), 0, k); }; for (let n = mv ? 12 : 20; n--;) po(B.pin[4], 6.6, 19, .4 + q() * .75); for (let n = mv ? 2 : 4; n--;) po(B.fol[2], 8, 20, .8 + q() * .4); }
     for (let n = mv ? 78 : 150; n--;) { const [x, y, z] = em(5.3, 15), s = rr(1.1, 2.9); B.arb.add(matriz(x, y, z, rnd() * 6.28, s, 0, 0, s * rr(.7, 1.1)), cor.setHSL(rr(.2, .28), rr(.2, .5), rr(.55, .95)), k); }
     for (let n = mv ? 820 : 1250; n--;) { const lg = rnd(), [x, y, z] = lg < .62 ? em(3.75, 6.8) : em(6, 13), al = rnd() < (lg < .62 ? .55 : .8); (al ? B.alto : B.baixo).add(matriz(x, y, z, rnd() * 6.28, rr(.8, 1.3), rr(-.1, .1), rr(-.1, .1), al ? rr(.75, 1.5) : rr(.35, .7)), corMato(), k); } };
   return { pedacos: ped, B, malha,
