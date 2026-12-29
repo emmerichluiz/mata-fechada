@@ -20,8 +20,8 @@ export function criaAcoes(H, Mao, E, chao, som, cena) {
   const A = { fase: null, t: 0, id: null, vel: 1, aoAbrir: null, aoUsar: null, fim: null, alcance: null, golpe: 0 }; const F = V(), D = V(), boca = V(), peito = V(), chaoM = V(), costas = V(), qC = new T.Quaternion(), qG = new T.Quaternion(), qG2 = new T.Quaternion(), qC2 = new T.Quaternion(), CIMA = V(0, 1, 0), tmp = V(), eu = new T.Euler();
   const noMundo = (d, y, f) => V(H.raiz.position.x, H.raiz.position.y + y, H.raiz.position.z).addScaledVector(D, d).addScaledVector(F, f), dirM = (d, y, f) => V().addScaledVector(D, d).addScaledVector(F, f).setY(y).normalize();
   A.ocupada = () => !!A.fase; A.inicia = (fase, dur, x = {}) => Object.assign(A, { fase, t: 0, dur, usou: false }, x);
-  A.abre = () => { if (A.fase) return; A.vel = 1; A.inicia('tira', 2.7, { id: null }); som('cloth1'); };
-  A.fecha = rapido => { if (A.fase === 'poe' || !A.fase || A.fase === 'pega') return; A.vel = rapido ? 2.2 : 1; A.inicia('poe', 2.4); som('cloth3'); };
+  A.abre = () => { if (A.fase) return; A.vel = 1; A.inicia('tira', 2.7, { id: null, sz: 0 }); som('moc_tira', .8); };
+  A.fecha = rapido => { if (A.fase === 'poe' || !A.fase || A.fase === 'pega') return; A.vel = rapido ? 2.2 : 1; A.inicia('poe', 2.4, { sz: 0 }); som('ziper2', .55, rapido ? 1.5 : 1); };
   A.usa = id => A.inicia('mexe', .8, { id });
   A.pega = (pos, baixo, cb) => A.inicia('pega', baixo ? .95 : .6, { alvo: pos.clone(), baixo, cb });
   const atual = () => { const d = E.dir; F.set(Math.sin(d), 0, Math.cos(d)); D.set(-Math.cos(d), 0, Math.sin(d)); };
@@ -34,7 +34,7 @@ export function criaAcoes(H, Mao, E, chao, som, cena) {
   const nova = (o, j) => { if (o) o.suave = j; return o; };
   A.termina = () => { if (mo.parent !== pai) pai.add(mo); mo.position.copy(p0); mo.quaternion.copy(q0); mo.scale.copy(s0); tampa.position.y = ty; tampa.position.z = tz; tampa.rotation.x = trx; mo.updateMatrixWorld(true); A.fase = null; };
   A.passo = dt => nova(A.quadro(dt), 13);
-  A.quadro = dt => { atual(); if (!A.fase) { return null; } A.t += dt * A.vel; let k = Math.min(1, A.t / A.dur); const f = A.fase;
+  A.quadro = dt => { atual(); if (!A.fase) { return null; } A.t += dt * A.vel; let k = Math.min(1, A.t / A.dur); const f = A.fase; if (f === 'tira') { if (k > .78 && A.sz < 1) { A.sz = 1; som('moc_chao', .75); } if (k > .88 && A.sz < 2) { A.sz = 2; som('ziper1', .6); } } else if (f === 'poe' && k > .34 && A.sz < 1) { A.sz = 1; som('moc_tira', .75, 1.06); } else if (f === 'mexe' && A.t < dt * A.vel * 1.5) som('cloth3', .5);
     H.ossos.Bip01_Head.getWorldPosition(boca).addScaledVector(F, .115).y += .012; H.ossos.Bip01_Spine2.getWorldPosition(peito);
     if (f === 'pega') { const w = Math.sin(Math.PI * Math.min(1, k * 1.05)); if (k >= .5 && !A.usou) { A.usou = true; A.cb(); } if (k >= 1) A.fase = null; return { joelho: A.baixo, R: { p: A.alvo, d: V().copy(A.alvo).sub(peito).normalize(), w, id: null } }; }
     chaoM.copy(noMundo(.04, 0, .56)); chaoM.y = chao(chaoM.x, chaoM.z, H.raiz.position.y + .2) + .235; eu.set(-.16, E.dir + Math.PI, 0, 'YXZ'); qG.setFromEuler(eu);
