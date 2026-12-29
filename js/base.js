@@ -183,7 +183,7 @@ export function vento(m, amp, base = 0, luz = .35) { const ab = m.userData.amb; 
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal; float faceDirection=1.;').replace('#include <opaque_fragment>', `{ vec3 sv=(viewMatrix*vec4(gSol,0.)).xyz; float tr=pow(max(dot(-normalize(vViewPosition),sv),0.),3.); float sh=clamp(dot(reflectedLight.directDiffuse,vec3(.4)),0.,1.);
       ${ab ? `float ny=inverseTransformDirection(normal,viewMatrix).y*.5+.5; outgoingLight+=diffuseColor.rgb*mix(vec3(.10,.11,.075),vec3(.62,.72,.64),ny)*gAmb*${ab.toFixed(2)};` : ''}
       outgoingLight+=diffuseColor.rgb*vec3(1.,.92,.55)*gLuz.y*(tr*2.2+.25)*(.25+sh*2.)*${luz.toFixed(2)}; }
-      #include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'v' + amp + base + luz + (ab || ''); return m; }
+      #include <opaque_fragment>`); if (m.map) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `{ vec2 ts=vec2(textureSize(map,0)), dx9=dFdx(vMapUv)*ts, dy9=dFdy(vMapUv)*ts; float mp=max(0.,.5*log2(max(max(dot(dx9,dx9),dot(dy9,dy9)),1e-6))); vec4 t9=texture2D(map,vMapUv,-.8); t9.a=clamp(t9.a*(1.+mp*.20),0.,1.); vec3 su=texture2D(map,vMapUv,1.6).rgb; t9.rgb=max(vec3(0.),t9.rgb+(t9.rgb-su)*.45); diffuseColor*=t9; }`); }; m.customProgramCacheKey = () => 'v2' + amp + base + luz + (ab || ''); return m; }
 
 // folhas: no computador, material completo; no celular, um bem mais barato com luz ambiente calculada na conta
 export function matFolha(o, k = 1) { if (!perfil.movel) return luzAmb(new T.MeshStandardMaterial(o), k); const { roughness, ...r } = o; const m = new T.MeshLambertMaterial(r); m.userData.amb = k; return m; }
