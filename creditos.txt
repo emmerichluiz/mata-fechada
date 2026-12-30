@@ -75,3 +75,37 @@ Carros abandonados (Sketchfab, licença CC BY 4.0, https://creativecommons.org/l
 - "Abandoned & junk Car" by Plexus Game Assets (https://sketchfab.com/3d-models/abandoned-junk-car-05380656cca847feb3c2a423afb04c65)
 - "Crashed Abandoned Car - Game Ready" by Rashad Ibrahimli (https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011)
 - "van realistic abandoned PBR low poly" by mortalityrexotable (https://sketchfab.com/3d-models/van-realistic-abandoned-pbr-low-poly-e6d6f69a2bf748789f60066ffa9371a6)
+
+Armas novas (Sketchfab, licença CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Modelos redimensionados, simplificados e com texturas reduzidas para o Zecker:
+- "Classic M4" by Mateusz Woliński (https://sketchfab.com/3d-models/classic-m4-a747ebdbb3d941ecb09b459c62865a75), incluindo a mira de ponto vermelho
+- "Saiga-9mm" by rwroclav (https://sketchfab.com/3d-models/saiga-9mm-3d031dfeb2ad45beb19e89977225a631)
+- "Scar H Assault Rifle Black - free" by Rotuma (https://sketchfab.com/3d-models/scar-h-assault-rifle-black-free-55a0a5c139114747a31eb878ba19acc0)
+- "G36 with attachments" by Kelisei Ventura (https://sketchfab.com/3d-models/g36-with-attachments-de744d8804ce4231ba3c76f791980832)
+- "AK-47 Kalashnikov" by Jeyhun1985 (https://sketchfab.com/3d-models/ak-47-kalashnikov-5d08c2e227d04a0f87cd5a005e6b56d1)
+- "AK-47 - Game Ready Assault Rifle Weapon" by Billy Jackman (https://sketchfab.com/3d-models/ak-47-game-ready-assault-rifle-weapon-dc58144409534abbb60970638d171f9f)
+- "MP5 PBR High Poly" by Stein Games (https://sketchfab.com/3d-models/mp5-pbr-high-poly-60ec470e41ff47368c792dd6caa74529)
+- "Shotgun Benelli M4 Super 90 (14)" by drcrazzie (https://sketchfab.com/3d-models/shotgun-benelli-m4-super-90-14-a4cb85ebf36c40f9af47dd3e38d340a2)
+- "M24 Bounty Hunter Sniper Rifle" by Naudaff3D (https://sketchfab.com/3d-models/m24-bounty-hunter-sniper-rifle-d40e74e2259549f5b025807163f1028c), incluindo a luneta
+- "Apocalyptic Flamethrower" by Nazareno_rojas (https://sketchfab.com/3d-models/apocalyptic-flamethrower-3f3ed85845574db48b4c943161469d14)
+- "Pistol with Engravings" by Mateusz Woliński (https://sketchfab.com/3d-models/pistol-with-engravings-bccd75a0016d49448243135a56facb96)
+- "HK USP 9mm pistol" by Elisei (https://sketchfab.com/3d-models/hk-usp-9mm-pistol-dd4d144db20140a580848592697bc2b2)
+- "Futuristic Revolver Fortunate Firearms" by Zixo0 (https://sketchfab.com/3d-models/futuristic-revolver-fortunate-firearms-eeb678cfb0ae4821b2eb71fb6dad4fcc)
+Mira holográfica, mira 4x, luneta noturna, silenciador, compensador, empunhadura, laser, tambor e bala: modelados para o Zecker.
+
+Sons das armas novas (freesound.org, Creative Commons 0), misturados para o Zecker:
+- An M16 Assault Rifle being shot once with crackly tail // one take by serøutōnin--deprivəd (https://freesound.org/s/881733/)
+- An automatic rifle being shot once // punchy sounding by serøutōnin--deprivəd (https://freesound.org/s/855654/)
+- An automatic rifle being shot once // metallic and punchy sounding by serøutōnin--deprivəd (https://freesound.org/s/855655/)
+- An AK-47 being shot // has distinctive metallic kalashnikov-esque report // punchy sounding by serøutōnin--deprivəd (https://freesound.org/s/855842/)
+- An AK-47 being shot // has distinctive metallic kalashnikov-esque report // punchy sounding w/ distant trailing reverb by serøutōnin--deprivəd (https://freesound.org/s/855843/)
+- Assault rifle suppressor gunshot. by SubwaySandwitch420 (https://freesound.org/s/539141/)
+- Silenced SMG Three-Shot Burst by qubodup (https://freesound.org/s/740120/)
+- Pistol Shot by LeMudCrab (https://freesound.org/s/163456/)
+- 1911_fire by db465 (https://freesound.org/s/865988/)
+- A 1911 Handgun being shot 5x times // forest-y like reverb by serøutōnin--deprivəd (https://freesound.org/s/883068/)
+- Shotgun Shot 03.wav by LilMati (https://freesound.org/s/473846/)
+- Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR) by qubodup (https://freesound.org/s/855608/)
+- Flamethrower by 1bob (https://freesound.org/s/831929/)
+- Flamethrower_Weapon_Long_Bursts.wav by AslakHostaker (https://freesound.org/s/395039/)
+- Colt M4A1 SOCOM by areniporgen (https://freesound.org/s/737569/)
+- m4carbine_fire by db465 (https://freesound.org/s/865985/)
