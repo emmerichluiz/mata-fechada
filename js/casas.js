@@ -1,4 +1,5 @@
 // Casas de dois andares, exploráveis, com portas, armários e móveis que respondem
+import { matVidro, matBorda, vidroQuebrado, vidroTrincado } from './vidro.js';
 import * as T from 'three';
 import { Obra, mat, liso, musgar, luzAmb, rnd, rr, lerp, clamp, ruido, fbm, tex, vento, perfil } from './base.js';
 import { planos, matriz } from './terreno.js';
@@ -11,7 +12,7 @@ export function materiais() { const D = T.DoubleSide; const base = {
     papel: mat('papel', { cor: '#d3cab4', k: .8, normal: 1.4 }), reboco: mat('reboco', { cor: '#a29d8f', k: 1.5 }), piso: mat('piso', { cor: '#cdbba5', k: .55, rug: .8 }), ladrilho: mat('ladrilho', { cor: '#a8a296', k: .55, rug: .7 }),
     madeira: mat('madeira', { cor: '#8a7f72', musgo: .3 }), madeira_i: mat('madeira', { cor: '#a08c74', k: .8 }), madeira_e: mat('piso', { cor: '#a08570', k: .8, rug: .75 }), tronco: mat('tronco', { cor: '#8d857a', musgo: .5 }),
     zinco: mat('zinco', { cor: '#8b8076', musgo: .3, ferrugem: .85, rug: .8, metal: .1, lado: D }), telhado: mat('telhado', { cor: '#a09a8e', musgo: .5, lado: D }),
-    vidro: luzAmb(new T.MeshStandardMaterial({ color: '#8fa09a', transparent: true, opacity: .2, roughness: .12, metalness: .1, side: D, depthWrite: false }), 1.6),
+    vidro: matVidro({ cor: '#a3b8ae', op: .11, suj: .62 }), vidroB: matBorda(),
     escuro: liso('#0c0c0b', { k: .3 }), ferro: liso('#3a3733', { rug: .55, metal: .5, k: .5 }), branco: musgar(liso('#8e8b80', { rug: .5, k: .55 }), 0, .72), tecido: mat('tecido', { cor: '#6b5a48', k: .75 }),
     livro_a: liso('#4a1f1a', { k: .75 }), livro_b: liso('#23303a', { k: .75 }), livro_c: liso('#3e3a22', { k: .75 }), livro_d: liso('#57492f', { k: .75 }), papelao: liso('#9a8a6c', { k: .75 }) };
   return M = base; }
@@ -36,7 +37,7 @@ export function criaCasa(ctx, o) {
     const Y0 = y0 + (w.y0 || 0), Y1 = y0 + w.y1; cx(w.a - L, w.a, Y0 - (w.y0 ? L : 0), Y1 + L, -e, e); cx(w.b, w.b + L, Y0 - (w.y0 ? L : 0), Y1 + L, -e, e); cx(w.a, w.b, Y1, Y1 + L, -e, e); if (!w.y0) return;
     cx(w.a - .12, w.b + .12, Y0 - L, Y0, -e - .04, e + .04); if (w.livre) return; if (ax === 'x') col(w.a, Y0, c - .05, w.b, Y1, c + .05, { vidro: true }); else col(c - .05, Y0, w.a, c + .05, Y1, w.b, { vidro: true });
     const mx = (w.a + w.b) / 2, my = (Y0 + Y1) / 2; cx(mx - .018, mx + .018, Y0, Y1, -.02, .02); cx(w.a, w.b, my - .028, my + .028, -.03, .03); for (const [a, b] of [[w.a, w.a + .04], [w.b - .04, w.b]]) cx(a, b, Y0, Y1, -.025, .025);
-    const pt = (u, y) => ax === 'x' ? [u, y, c] : [c, y, u]; for (const [a, b] of [[w.a + .04, mx - .018], [mx + .018, w.b - .04]]) for (const [ya, yb] of [[Y0, my - .028], [my + .028, Y1]]) { const r = rnd(); if (r < .3) B.face('vidro', pt(a, ya), pt(b, ya), pt(b, yb), pt(a, yb)); else if (r < .85) { const ca = [[a, ya], [b, ya], [b, yb], [a, yb]]; for (let i = 0; i < 4; i++) { if (rnd() < .3) continue; const p = ca[i], q = ca[(i + 1) % 4], k = rr(.25, .75); B.tri('vidro', pt(...p), pt(...q), pt(lerp(lerp(p[0], q[0], k), (a + b) / 2, rr(.25, .8)), lerp(lerp(p[1], q[1], k), (ya + yb) / 2, rr(.25, .8)))); } } }
+    const pt = (u, y) => ax === 'x' ? [u, y, c] : [c, y, u]; for (const [a, b] of [[w.a + .04, mx - .018], [mx + .018, w.b - .04]]) for (const [ya, yb] of [[Y0, my - .028], [my + .028, Y1]]) { const r = rnd(); if (r < .3) vidroTrincado(B, ax, c, a, b, ya, yb); else if (r < .85) { vidroQuebrado(B, ax, c, a, b, ya, yb, { peitoril: ya === Y0 }); const ca = [[a, ya], [b, ya], [b, yb], [a, yb]]; for (let i = 0; i < 4; i++) { if (rnd() < .3) continue; void [rr(0, 1), rr(0, 1), rr(0, 1)]; } } }
     if (w.tapada) for (let i = 0; i < 3; i++) { const y = lerp(Y0 + .12, Y1 - .2, i / 2), d = ext * (t + .05), r = rr(-.12, .12); B.barra('madeira', pt(w.a - .15, y - r).map((v, j) => j === (ax === 'x' ? 2 : 0) ? v + d : v), pt(w.b + .15, y + r).map((v, j) => j === (ax === 'x' ? 2 : 0) ? v + d : v), ax === 'x' ? .03 : .03, .17); } };
   const J = (a, b, e) => ({ a, b, y0: .85, y1: 2.2, ...e }), Po = (a, b) => ({ a, b, y1: 2.08 });
   // fundação, pisos e lajes

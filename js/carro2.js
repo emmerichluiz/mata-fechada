@@ -1,4 +1,5 @@
 // O carro que anda: sedã quadrado dos anos 80, por fora e por dentro (painel, volante, mostradores, para-brisa com chuva)
+import { matVidro } from './vidro.js';
 import * as T from 'three';
 import { liso, luzAmb, mat, lerp, clamp, suave, perfil, uTempo, glob, texRuido } from './base.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,7 +14,7 @@ export function criaCarroBom(corT = '#3d5a63') {
   const ci = (m, r, l, x, y, z, eixo = 'x', r2 = r, s = 24, pai = G) => { const g = new T.CylinderGeometry(r2, r, l, s); if (eixo === 'x') g.rotateZ(P / 2); if (eixo === 'z') g.rotateX(P / 2); const q = new T.Mesh(g, m); q.position.set(x, y, z); q.castShadow = true; pai.add(q); return q; };
   const tinta = luzAmb(perfil.movel ? new T.MeshStandardMaterial({ color: corT, roughness: .28, metalness: .35, side: D }) : new T.MeshPhysicalMaterial({ color: corT, roughness: .42, metalness: .35, clearcoat: 1, clearcoatRoughness: .08, side: D }), 1.1);
   const preto = liso('#0f1011', { rug: .8 }), plast = luzAmb(new T.MeshStandardMaterial({ color: '#1f2022', roughness: .82, bumpMap: texRuido, bumpScale: .6 }), .7), plast2 = liso('#2b2a29', { rug: .7, k: .7 }), cromo = liso('#c4c6c8', { rug: .16, metal: .95, k: 1.3 }), borr = liso('#111110', { rug: .95 }), tecido = mat('tecido', { cor: '#5d5750', k: .5 }), couro = liso('#17171a', { rug: .55, k: .8 }), teto = liso('#5c584f', { rug: .95, k: .35, lado: D });
-  const vidro = luzAmb(new T.MeshStandardMaterial({ color: '#4d5a5e', transparent: true, opacity: .09, roughness: .06, metalness: .2, side: D, depthWrite: false }), 1.6), fora = new T.Group(), dentro = new T.Group(); G.add(fora, dentro);
+  const vidro = matVidro({ cor: '#5d6b6e', op: .07, suj: .22, k: 1.9 }), fora = new T.Group(), dentro = new T.Group(); G.add(fora, dentro);
   const fx = q => { fora.add(q); return q; }, ex = (z, y) => { const k = (y - .55) / .40; return larg(z) * (1 - .045 * k * k) + (Math.abs(y - .74) < .02 ? .006 : 0); };
   // laterais, capô, porta-malas, frente e traseira
   for (const s of [-1, 1]) fx(malha((u, k) => { const z = lerp(R, F, u), y = lerp(baixo(z), cinto(z), k); return [s * ex(z, y), y, z]; }, 96, 9, tinta, s > 0));
