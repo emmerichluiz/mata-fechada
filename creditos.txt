@@ -69,3 +69,9 @@ Sons gravados (Freesound, licença CC0, livres para uso comercial; recortados e 
 Bancada de armas
 Mãos de perto: malha e pesos dos ossos do corpo base do MakeHuman (makehumancommunity.org), CC0. Pele, unhas, dobras e veias feitas para o Zecker.
 Madeira do tampo: feita a partir de "weathered brown planks", Poly Haven (polyhaven.com), CC0.
+
+Carros abandonados (Sketchfab, licença CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Modelos simplificados, repintados e com musgo para o Zecker:
+- "Abandoned Car" by Leandro Andrade (https://sketchfab.com/3d-models/abandoned-car-c25ccc5a116342218d02dd57607e3f71)
+- "Abandoned & junk Car" by Plexus Game Assets (https://sketchfab.com/3d-models/abandoned-junk-car-05380656cca847feb3c2a423afb04c65)
+- "Crashed Abandoned Car - Game Ready" by Rashad Ibrahimli (https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011)
+- "van realistic abandoned PBR low poly" by mortalityrexotable (https://sketchfab.com/3d-models/van-realistic-abandoned-pbr-low-poly-e6d6f69a2bf748789f60066ffa9371a6)
