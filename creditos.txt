@@ -65,3 +65,7 @@ Sons gravados (Freesound, licença CC0, livres para uso comercial; recortados e 
 - female-hurt-2.wav by birdOfTheNorth (https://freesound.org/people/birdOfTheNorth/sounds/577969/)
 - Shotgun Pump.wav by Dentrabert (https://freesound.org/s/673320/)
 - Female Grunts Breaths Struggle by petebuchwald (https://freesound.org/people/petebuchwald/sounds/724211/)
+
+Bancada de armas
+Mãos de perto: malha e pesos dos ossos do corpo base do MakeHuman (makehumancommunity.org), CC0. Pele, unhas, dobras e veias feitas para o Zecker.
+Madeira do tampo: feita a partir de "weathered brown planks", Poly Haven (polyhaven.com), CC0.
