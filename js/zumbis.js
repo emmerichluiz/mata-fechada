@@ -1,6 +1,7 @@
 // Zumbis: vagam devagar, enxergam pela luz, escutam pelo barulho, perseguem, abrem portas e atacam
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { corpoVisto } from './poupa.js';
 import { lerp, clamp, suave, luzAmb, rr, corpoLuz } from './base.js';
 import { juntaPele } from './heroi.js';
 import { gira, ik, comDono, devolve } from './maos.js';
@@ -12,7 +13,7 @@ const V = () => new T.Vector3(), P = (o, v) => v.setFromMatrixPosition(o.matrixW
 export function criaZumbis(gl, animF, animM, x) { // x: {cena,E,H,casas,chao,resolve,visada,fala,geme,fere,C,movel,solta}
   const L = [], tipos = gl.map((g, i) => { const m = g.scene; juntaPele(m); m.traverse(o => { if (o.isMesh) { o.material.metalness = 0; o.material.roughness = .92; corpoLuz(luzAmb(o.material, 1)); if (o.material.map) o.material.map.anisotropy = 2; } }); preparaCarne(m); return { m, an: i >= 3 ? animF : animM }; });
   const limpa = c => { for (const t of c.tracks) if (/Bip01\.position$/.test(t.name) && !c.userData?.ok) { const v = t.values, n = v.length / 3, d = [0, 1, 2].map(i => v[(n - 1) * 3 + i] - v[i]); for (let k = 0; k < n; k++) for (let i = 0; i < 3; i++) if (Math.abs(d[i]) > .25) v[k * 3 + i] -= d[i] * k / (n - 1); } }; for (const a of [animF, animM]) a.animations.forEach(limpa);
-  const cria = (ti, px, pz, py, casa) => { const t = tipos[ti % tipos.length], m = clone(t.m), g = new T.Group(); g.add(m); x.cena.add(g); const o = {}; m.traverse(b => { if (b.isBone) o[b.name] = b; if (b.isMesh) { b.castShadow = true; b.receiveShadow = true; b.frustumCulled = false; } }); const mx = new T.AnimationMixer(m), ac = {}; for (const n of ['idle', 'drunk']) { const c = t.an.animations.find(c => c.name === n); ac[n] = mx.clipAction(c); ac[n].play(); ac[n].time = Math.random() * c.duration; ac[n].setEffectiveWeight(n === 'idle' ? 1 : 0); }
+  const cria = (ti, px, pz, py, casa) => { const t = tipos[ti % tipos.length], m = clone(t.m), g = new T.Group(); g.add(m); x.cena.add(g); const o = {}; m.traverse(b => { if (b.isBone) o[b.name] = b; if (b.isMesh) { b.castShadow = true; b.receiveShadow = true; b.frustumCulled = false; } }); corpoVisto(m); const mx = new T.AnimationMixer(m), ac = {}; for (const n of ['idle', 'drunk']) { const c = t.an.animations.find(c => c.name === n); ac[n] = mx.clipAction(c); ac[n].play(); ac[n].time = Math.random() * c.duration; ac[n].setEffectiveWeight(n === 'idle' ? 1 : 0); }
     const z = { id: ++ID, ti: ti % tipos.length, mexidos: [], g, o, mx, ac, x: px, y: py, z: pz, ox: px, oz: pz, oy: py, casa, dir: Math.random() * 6.28, vel: 0, est: 'vaga', hp: 100, al: 0, t: Math.random() * 5, ax: px, az: pz, w: 0, br: 0, cai: 0, desv: 0, ata: 0, esc: rr(.95, 1.05), inc: rr(-.16, .16), fem: ti >= 3, gem: rr(2, 9), passo: Math.random() * 9, tr: new Tranco(), perna: 0 }; g.scale.setScalar(z.esc); L.push(z); return z; };
   const Ca = criaCarne({ cena: () => x.cena, chao: (...q) => x.chao(...q), som3: (...q) => x.som3(...q), um: (...q) => x.um(...q), movel: x.movel, colide: x.colide, E: x.E }), semPerna = z => z.cort && (z.cort[4] < 72 || z.cort[5] < 72), bracos = z => (Ca.falta(z, 2, 38) ? 0 : 1) + (Ca.falta(z, 3, 38) ? 0 : 1);
   // de pé, ou de bruços se arrastando quando perdeu a perna
