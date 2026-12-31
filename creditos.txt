@@ -109,3 +109,10 @@ Sons das armas novas (freesound.org, Creative Commons 0), misturados para o Zeck
 - Flamethrower_Weapon_Long_Bursts.wav by AslakHostaker (https://freesound.org/s/395039/)
 - Colt M4A1 SOCOM by areniporgen (https://freesound.org/s/737569/)
 - m4carbine_fire by db465 (https://freesound.org/s/865985/)
+
+Bloqueio em frente ao shopping (sketchfab.com, Creative Commons Atribuição 4.0), simplificados e repintados para o Zecker:
+- "T-72B1" by 42manako (https://sketchfab.com/3d-models/t-72b1-f1eeb31041f947669cedc9d6a26316d0)
+- "Police car" by Mateusz Woliński (https://sketchfab.com/3d-models/police-car-9166b13b6ae341f4bfc093edb71d74f4)
+- "HMMWV M998A1 (soft top)" by 42manako (https://sketchfab.com/3d-models/hmmwv-m998a1-soft-top-ffbc4b053628413fb84acf5b89595d96)
+Zumbis policiais e do exército: Microsoft Rocketbox (MIT), com pele e uniforme refeitos para o Zecker.
+Licença CC BY 4.0: http://creativecommons.org/licenses/by/4.0/
